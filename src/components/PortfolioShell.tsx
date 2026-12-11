@@ -25,7 +25,7 @@ const FooterSection = dynamic(() =>
 
 export function PortfolioShell() {
   const { entered } = useAudio();
-  const [mountBelowFold, setMountBelowFold] = useState(false);
+  const [mountBelowFold, setMountBelowFold] = useState(entered);
   const [discordStatus, setDiscordStatus] = useState<
     "online" | "idle" | "dnd" | "offline"
   >("offline");

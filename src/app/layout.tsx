@@ -6,6 +6,7 @@ import { AudioProvider } from "@/components/AudioProvider";
 import { FloatingMusicPlayer } from "@/components/FloatingMusicPlayer";
 import { SakuraCanvas } from "@/components/SakuraCanvas";
 import { PageTransitionProvider } from "@/components/PageTransitionProvider";
+import { UiEffects } from "@/components/UiEffects";
 import "./globals.css";
 
 const anybody = Anybody({
@@ -78,6 +79,7 @@ export default function RootLayout({
         <MotionConfig reducedMotion="user">
           <AudioProvider>
             <SakuraCanvas />
+            <UiEffects />
             <PageTransitionProvider>{children}</PageTransitionProvider>
             <FloatingMusicPlayer />
           </AudioProvider>
