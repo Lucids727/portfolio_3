@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { siteConfig } from "@/config/site";
+import { isValidMusicTrack } from "@/lib/musicFilter";
 import { listRecentTracks, recordRecentTrack } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -146,7 +147,9 @@ export async function GET() {
   }
 
   // 3. Recorded tracks from live Lanyard YouTube Music Rich Presence
-  const stored = await listRecentTracks();
+  const stored = (await listRecentTracks()).filter((s) =>
+    isValidMusicTrack(s.title, s.artist)
+  );
   if (stored.length > 0) {
     return NextResponse.json({
       source: "lanyard-history",
@@ -185,8 +188,8 @@ export async function POST(req: NextRequest) {
         ? body.cover
         : undefined;
 
-    if (!title) {
-      return NextResponse.json({ error: "missing title" }, { status: 400 });
+    if (!isValidMusicTrack(title, artist)) {
+      return NextResponse.json({ ignored: true }, { status: 200 });
     }
 
     const updated = await recordRecentTrack({ title, artist, cover });

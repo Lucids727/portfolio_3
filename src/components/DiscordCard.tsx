@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Disc3, Gamepad2, MessageSquare, Music2 } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { isValidMusicTrack } from "@/lib/musicFilter";
 import type { RecentTrackItem } from "@/app/api/recent-tracks/route";
 
 type DiscordStatus = "online" | "idle" | "dnd" | "offline";
@@ -78,7 +79,13 @@ export function DiscordCard({
       const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as RecentTrackItem[];
-        if (Array.isArray(parsed)) setLocalHistory(parsed);
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed.filter((t) => isValidMusicTrack(t.title, t.artist));
+          setLocalHistory(cleaned);
+          if (cleaned.length !== parsed.length) {
+            localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(cleaned));
+          }
+        }
       }
     } catch {
       // ignore storage issues
@@ -151,8 +158,10 @@ export function DiscordCard({
   }, []);
 
   // Detect live YouTube Music or Spotify track and automatically record it into history
-  const ytMusicActivity = data?.activities?.find((a) =>
-    /youtube\s*music/i.test(a.name)
+  const ytMusicActivity = data?.activities?.find(
+    (a) =>
+      /youtube\s*music/i.test(a.name) &&
+      isValidMusicTrack(a.details, a.state)
   );
   const liveTrack: { title: string; artist: string; cover?: string; via: string } | null =
     ytMusicActivity?.details
@@ -169,7 +178,7 @@ export function DiscordCard({
           cover: data.spotify.album_art_url || undefined,
           via: "listening live",
         }
-      : tracks?.nowPlaying
+      : tracks?.nowPlaying && isValidMusicTrack(tracks.nowPlaying.title, tracks.nowPlaying.artist)
       ? {
           title: tracks.nowPlaying.title,
           artist: tracks.nowPlaying.artist,
@@ -247,9 +256,10 @@ export function DiscordCard({
     (a) => a.type !== 2 && a.type !== 4 && !/youtube\s*music/i.test(a.name)
   );
 
-  // Merge server recorded tracks + browser localStorage history, excluding currently playing track
+  // Merge server recorded tracks + browser localStorage history, excluding currently playing track & non-song statuses
   const mergedMap = new Map<string, RecentTrackItem>();
   for (const item of [...localHistory, ...(tracks?.recent ?? []), ...siteConfig.recentTracksFallback]) {
+    if (!isValidMusicTrack(item.title, item.artist)) continue;
     const key = `${item.title}::${item.artist}`.toLowerCase();
     if (!mergedMap.has(key)) mergedMap.set(key, item);
   }
@@ -296,6 +306,11 @@ export function DiscordCard({
               <img
                 src={featuredTrack.cover}
                 alt={featuredTrack.title}
+                onError={(e) => {
+                  if (e.currentTarget.src !== window.location.origin + siteConfig.music.cover) {
+                    e.currentTarget.src = siteConfig.music.cover;
+                  }
+                }}
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -376,6 +391,11 @@ export function DiscordCard({
                     <img
                       src={item.cover || siteConfig.music.cover}
                       alt=""
+                      onError={(e) => {
+                        if (e.currentTarget.src !== window.location.origin + siteConfig.music.cover) {
+                          e.currentTarget.src = siteConfig.music.cover;
+                        }
+                      }}
                       className="h-7 w-7 shrink-0 rounded-lg border border-[#E06C8E]/20 object-cover"
                     />
                     <div className="min-w-0">

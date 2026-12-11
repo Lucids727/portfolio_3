@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { ArrowDown, Check, Copy, Mail } from "lucide-react";
-import { siteConfig } from "@/config/site";
+import { getAgeFromBirthday, siteConfig } from "@/config/site";
 import { smoothScrollToId } from "@/lib/scroll";
 import { MusicPlayer } from "./MusicPlayer";
 
@@ -22,11 +22,18 @@ export function HeroSection({
   discordStatus?: "online" | "idle" | "dnd" | "offline";
 }) {
   const [timeStr, setTimeStr] = useState("--:--");
+  const [age, setAge] = useState<number>(() =>
+    getAgeFromBirthday(siteConfig.birthday, siteConfig.location.timezone)
+  );
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
-    setTimeStr(getLocalHcmTime());
-    const id = setInterval(() => setTimeStr(getLocalHcmTime()), 15_000);
+    const updateClockAndAge = () => {
+      setTimeStr(getLocalHcmTime());
+      setAge(getAgeFromBirthday(siteConfig.birthday, siteConfig.location.timezone));
+    };
+    updateClockAndAge();
+    const id = setInterval(updateClockAndAge, 15_000);
     return () => clearInterval(id);
   }, []);
 
@@ -73,7 +80,7 @@ export function HeroSection({
               {siteConfig.location.city} · {timeStr}
             </p>
             <p className="font-mono-label text-[11px] text-[#5C4F54]">
-              {siteConfig.location.country} · uit ce &apos;28
+              {siteConfig.location.country} · uit ce {siteConfig.classYear}
             </p>
           </div>
         </div>
@@ -95,7 +102,7 @@ export function HeroSection({
       <div className="my-auto py-10 sm:py-14">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#E06C8E]/25 bg-[#FDEFF3]/85 px-3 py-1">
           <span className="font-mono-label text-[11px] tracking-[0.16em] text-[#B83E64]">
-            {siteConfig.jpStamp} · 19yo · internship 2027
+            {siteConfig.jpStamp} · {age}yo · internship 2027
           </span>
         </div>
 
@@ -108,7 +115,7 @@ export function HeroSection({
           {siteConfig.oneLiner}
         </p>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5C4F54] sm:text-base">
-          {siteConfig.about}
+          {age}yo, {siteConfig.about}
         </p>
 
         {/* Link Pill Bar */}

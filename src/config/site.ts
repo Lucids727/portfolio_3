@@ -43,20 +43,42 @@ export interface StackItem {
   accent: string;
 }
 
+export function getAgeFromBirthday(isoDate: string, timeZone = "Asia/Ho_Chi_Minh"): number {
+  const [birthYear, birthMonth, birthDay] = isoDate.split("-").map(Number);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = Number(parts.find((p) => p.type === "year")?.value || 2026);
+  const month = Number(parts.find((p) => p.type === "month")?.value || 1);
+  const day = Number(parts.find((p) => p.type === "day")?.value || 1);
+
+  let age = year - birthYear;
+  if (month < birthMonth || (month === birthMonth && day < birthDay)) {
+    age -= 1;
+  }
+  return age;
+}
+
 export const siteConfig = {
   handle: "lucids",
   displayName: "Lucids",
+  birthday: "2007-06-12",
+  classYear: "'29",
   jpStamp: "桜",
   title: "lucids. — computer engineering & sakura",
   description:
-    "19yo second-year Computer Engineering student at UIT (VNU-HCM). Into C/C++, FPGA & IC design, cars, video editing, and teaching English.",
+    "Computer Engineering student (Class of 2029) at VNUHCM - University of Information Technology. Into C/C++, FPGA & IC design, cars, video editing, and teaching English.",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://lucids-portfolio.vercel.app",
 
   // Hero & About
   oneLiner:
     "computer engineering student at uit, into c/c++, fpga & hardware design.",
   about:
-    "19 and in my second year at uit (vnu-hcm) around ho chi minh city, looking ahead to a hardware or embedded internship in 2027. outside of coursework i teach english part-time (ielts 7.5), edit car & gadget reels, and tinker with whatever tech lands on my desk.",
+    "class of 2029, majoring in computer engineering at vnuhcm - university of information technology around ho chi minh city, looking ahead to a hardware or embedded internship in 2027. outside of coursework i teach communicative english (ielts 7.5), edit car reels in davinci resolve 20, and tinker with whatever tech lands on my desk.",
   avatar: "/media/avatar.png",
   location: {
     city: "ho chi minh city",

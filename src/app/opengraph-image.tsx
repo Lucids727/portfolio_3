@@ -70,7 +70,7 @@ export default function OpenGraphImage() {
             color: "#B83E64",
           }}
         >
-          <span>uit ce &apos;28 · c/c++ · fpga &amp; ic design</span>
+          <span>uit ce &apos;29 · c/c++ · fpga &amp; ic design</span>
           <span>ielts 7.5 · @lucids727</span>
         </div>
       </div>
