@@ -130,28 +130,27 @@ struct RingBuffer {
   }
 
   // English teaching & IELTS 7.5 card
-  const skills = [
-    { name: "speaking", note: "fluency, pronunciation & natural phrasing" },
-    { name: "writing", note: "task 1 data synthesis & task 2 argument flow" },
-    { name: "listening", note: "distractor spotting & quick note-taking" },
-    { name: "reading", note: "skimming technical passages under pressure" },
+  const focusAreas = [
+    { name: "conversation", note: "natural everyday speaking, flow & confidence" },
+    { name: "pronunciation", note: "clear articulation, stress & phrasing tweaks" },
+    { name: "work inquiries", note: "1-on-1 or class tutoring — reach out by email" },
   ];
-  const selected = skills[activeTab] ?? skills[0];
+  const selected = focusAreas[activeTab] ?? focusAreas[0];
 
   return (
     <div className="w-full rounded-2xl border border-[#E06C8E]/30 bg-white/90 p-4 shadow-sm">
       <div className="flex items-center justify-between border-b border-[#E06C8E]/15 pb-2.5">
         <span className="font-mono-label inline-flex items-center gap-1.5 text-[11px] text-[#B83E64]">
           <BookOpen className="h-3.5 w-3.5" />
-          ielts 7.5 · study module
+          communicative english
         </span>
         <span className="font-mono-label rounded-full bg-[#FDEFF3] px-2 py-0.5 text-[10px] text-[#B83E64]">
-          part-time
+          ielts 7.5
         </span>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
-        {skills.map((s, idx) => (
+        {focusAreas.map((s, idx) => (
           <button
             key={s.name}
             type="button"
@@ -172,6 +171,13 @@ struct RingBuffer {
           focus · {selected.name}
         </p>
         <p className="mt-1 text-xs leading-relaxed text-[#1A1517]">{selected.note}</p>
+        <a
+          href={`mailto:${siteConfig.links.email}?subject=Communicative%20English%20Inquiry`}
+          className="font-mono-label mt-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#B83E64] underline decoration-[#E06C8E]/50 underline-offset-4 hover:text-[#1A1517]"
+        >
+          <span>{siteConfig.links.email}</span>
+          <ArrowUpRight className="h-3 w-3" />
+        </a>
       </div>
     </div>
   );

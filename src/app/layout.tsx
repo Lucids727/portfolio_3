@@ -4,6 +4,7 @@ import { MotionConfig } from "framer-motion";
 import { siteConfig } from "@/config/site";
 import { AudioProvider } from "@/components/AudioProvider";
 import { SakuraCanvas } from "@/components/SakuraCanvas";
+import { PageTransitionProvider } from "@/components/PageTransitionProvider";
 import "./globals.css";
 
 const anybody = Anybody({
@@ -76,7 +77,7 @@ export default function RootLayout({
         <MotionConfig reducedMotion="user">
           <AudioProvider>
             <SakuraCanvas />
-            {children}
+            <PageTransitionProvider>{children}</PageTransitionProvider>
           </AudioProvider>
         </MotionConfig>
       </body>

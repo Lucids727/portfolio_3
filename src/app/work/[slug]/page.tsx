@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { siteConfig, type WorkItem } from "@/config/site";
+import { SlideLink } from "@/components/PageTransitionProvider";
 import { WorkMockup } from "@/components/WorkMockups";
+import { WorkStatsRow } from "@/components/WorkStatsRow";
 
 const workItems: WorkItem[] = siteConfig.work;
 
@@ -41,19 +42,20 @@ export default async function WorkStoryPage({
         aria-label="case study navigation"
         className="sticky top-4 z-30 mb-10 flex items-center justify-between gap-3"
       >
-        <Link
+        <SlideLink
           href="/#work"
+          direction="back"
           className="font-mono-label inline-flex items-center gap-2 rounded-full border border-[#E06C8E]/30 bg-white/90 px-4 py-2 text-xs text-[#1A1517] shadow-sm backdrop-blur-md transition hover:border-[#B83E64] hover:text-[#B83E64]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>{siteConfig.handle}</span>
-        </Link>
+        </SlideLink>
 
         {item.liveUrl && (
           <a
             href={item.liveUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            target={item.liveUrl.startsWith("mailto:") ? undefined : "_blank"}
+            rel={item.liveUrl.startsWith("mailto:") ? undefined : "noopener noreferrer"}
             className="font-mono-label inline-flex items-center gap-1.5 rounded-full bg-[#1A1517] px-4 py-2 text-xs text-white shadow-sm transition hover:bg-[#B83E64]"
           >
             <span>{item.liveLabel || "open link"}</span>
@@ -79,19 +81,8 @@ export default async function WorkStoryPage({
           {item.story.overview}
         </p>
 
-        <div className="mt-6 grid grid-cols-3 gap-4 border-t border-[#E06C8E]/15 pt-5">
-          {item.stats.map((st) => (
-            <div key={st.label}>
-              <p className="font-display text-2xl font-extrabold text-[#1A1517] sm:text-3xl">
-                {st.prefix || ""}
-                {st.decimals ? st.value.toFixed(st.decimals) : st.value}
-                {st.suffix || ""}
-              </p>
-              <p className="font-mono-label mt-1 text-[10px] text-[#5C4F54] uppercase">
-                {st.label}
-              </p>
-            </div>
-          ))}
+        <div className="mt-6">
+          <WorkStatsRow stats={item.stats} />
         </div>
       </header>
 

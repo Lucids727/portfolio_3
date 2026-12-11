@@ -1,6 +1,8 @@
 export interface WorkStat {
   label: string;
-  value: number;
+  value?: number;
+  textValue?: string;
+  liveMetric?: "tiktokFollowers" | "tiktokLikes";
   suffix?: string;
   prefix?: string;
   decimals?: number;
@@ -96,7 +98,11 @@ export const siteConfig = {
     tiktokHandle: "@lucids727",
   },
 
-  // Pinned TikTok Videos
+  // Pinned TikTok Videos & Fallback Stats
+  tiktokStatsFallback: {
+    followers: 230,
+    likes: 1987,
+  },
   tiktokPinnedVideos: [
     {
       id: "7717663446745058567",
@@ -131,9 +137,9 @@ export const siteConfig = {
       tint: "rgba(224, 108, 142, 0.08)",
       accent: "#E06C8E",
       stats: [
-        { label: "editor", value: 20, prefix: "dr " },
-        { label: "pinned edits", value: 3 },
-        { label: "timeline", value: 60, suffix: "fps" },
+        { label: "software", textValue: "davinci resolve 20" },
+        { label: "followers", value: 230, liveMetric: "tiktokFollowers" },
+        { label: "likes", value: 1987, liveMetric: "tiktokLikes" },
       ],
       tags: ["davinci resolve 20", "car edits", "fusion", "color grading", "velocity"],
       liveUrl: "https://www.tiktok.com/@lucids727",
@@ -144,30 +150,29 @@ export const siteConfig = {
           "editing short-form car videos on tiktok is my creative reset outside of engineering labs — obsessing over beat timing, speed curves, and grade contrast in davinci resolve 20.",
         sections: [
           {
-            label: "01 / concept",
-            heading: "cars, rhythm, and pacing",
+            label: "01 / inspiration",
+            heading: "tracks, shots & editors",
             paragraphs: [
-              "every edit starts with the track. whether it is a 787b rotary scream, a porsche gt3 rs pull, or a bass drop, locking cuts and velocity curves to micro-beats makes a 9:16 edit hit cleanly.",
-              "i cut and grade inside davinci resolve 20 — dialing in halation, crisp highlights, and clean motion blur so every frame feels intentional.",
+              "every edit starts with inspiration — listening to different tracks until one clicks, trying out different camera angles and shots, and studying known editors in the car-edit space to see how they time transitions and rhythm.",
             ],
           },
           {
-            label: "02 / workflow",
-            heading: "cut, fusion, color, fairlight",
+            label: "02 / prep & edit",
+            heading: "cutting, tracking & finishing",
             paragraphs: [
-              "keeping everything inside one resolve 20 pipeline lets me move straight from spline speed-ramps to fusion camera shakes and audio stems without round-tripping.",
+              "once the concept is locked, i prep the whole timeline inside davinci resolve 20 — cutting the video to the beat, tracking the car, moving every clip into place, dialing in speed-ramping, building fusion effects, layering sfx, and finishing with color grading.",
             ],
             bullets: [
-              "keyframed velocity & optical-flow speed ramps in resolve 20",
-              "custom fusion transitions, glow & subtle film halation",
-              "color-managed grades tuned for mobile oled playback",
+              "car tracking & tight beat-synced clip placement",
+              "spline speed-ramping & custom fusion effects",
+              "layered sfx mixdown & final color grading in resolve 20",
             ],
           },
           {
             label: "03 / what's next",
-            heading: "sharper timelines",
+            heading: "mo-graph, 3d text & smooth motion",
             paragraphs: [
-              "experimenting with deeper 3d camera tracking in fusion and mixing irl car shoots with clean 60fps sim/game edits.",
+              "for the future, i'm experimenting with motion graphics, 3d text tracked into scenes, and even smoother keyframed animations.",
             ],
           },
         ],
@@ -229,41 +234,42 @@ export const siteConfig = {
     {
       slug: "english-teaching",
       index: "03 / 03",
-      role: "part-time tutor · ielts 7.5",
+      role: "english teacher · ielts 7.5",
       title: "english & ielts",
-      tagline: "clear communication across technical & everyday english",
+      tagline: "currently teaching communicative english",
       description:
-        "teaching english part-time while studying engineering at uit — turning my ielts 7.5 score into structured speaking, writing, and listening drills for students.",
+        "currently teaching communicative english alongside studying engineering at uit — backed by an ielts 7.5 score and open for teaching or tutoring inquiries via email.",
       tint: "rgba(26, 21, 23, 0.04)",
       accent: "#9E3B59",
       stats: [
         { label: "ielts overall", value: 7.5, decimals: 1 },
-        { label: "core skills", value: 4 },
-        { label: "active role", value: 1, suffix: "x pt" },
+        { label: "currently teaching", textValue: "communicative english" },
       ],
-      tags: ["ielts 7.5", "part-time teaching", "speaking", "academic writing"],
+      tags: ["ielts 7.5", "communicative english", "speaking", "work inquiries"],
+      liveUrl: "mailto:duonganhquan76@gmail.com?subject=Communicative%20English%20Inquiry",
+      liveLabel: "email for work",
       mockupType: "teaching",
       story: {
         overview:
-          "teaching english part-time keeps me sharp outside engineering labs. breaking down grammar, pronunciation, and essay structure for learners has also made me a much clearer technical communicator.",
+          "i'm currently teaching communicative english while studying computer engineering at uit — helping students speak naturally, build confidence, and communicate clearly.",
         sections: [
           {
-            label: "01 / credentials",
-            heading: "ielts 7.5 & practical fluency",
+            label: "01 / background",
+            heading: "ielts 7.5 & practical communication",
             paragraphs: [
-              "achieving an ielts 7.5 band gave me a structured framework for academic writing, rapid reading comprehension, and natural spoken fluency — skills i use daily when reading datasheets and engineering docs.",
+              "achieving an ielts 7.5 band gave me a solid grounding in spoken fluency, pronunciation, and clear structure — skills i also rely on daily when reading datasheets and engineering docs.",
             ],
           },
           {
-            label: "02 / teaching style",
-            heading: "structured feedback, low friction",
+            label: "02 / classes & approach",
+            heading: "communicative english in practice",
             paragraphs: [
-              "instead of memorizing templates, sessions focus on repeatable sentence patterns, real-time pronunciation tweaks, and honest feedback.",
+              "instead of memorizing rigid scripts, sessions focus on real conversation, natural phrasing, pronunciation tweaks, and low-friction feedback you can actually use.",
             ],
             bullets: [
-              "1-on-1 & small group speaking practice with live corrections",
-              "clear breakdown of task 1 & task 2 essay structure",
-              "listening & note-taking strategies for timed exams",
+              "1-on-1 & small group communicative english practice",
+              "real-time pronunciation, phrasing & fluency feedback",
+              "available for teaching & tutoring inquiries via duonganhquan76@gmail.com",
             ],
           },
         ],
