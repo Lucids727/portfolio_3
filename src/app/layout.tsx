@@ -3,6 +3,7 @@ import { Anybody, Geist, Geist_Mono } from "next/font/google";
 import { MotionConfig } from "framer-motion";
 import { siteConfig } from "@/config/site";
 import { AudioProvider } from "@/components/AudioProvider";
+import { FloatingMusicPlayer } from "@/components/FloatingMusicPlayer";
 import { SakuraCanvas } from "@/components/SakuraCanvas";
 import { PageTransitionProvider } from "@/components/PageTransitionProvider";
 import "./globals.css";
@@ -78,6 +79,7 @@ export default function RootLayout({
           <AudioProvider>
             <SakuraCanvas />
             <PageTransitionProvider>{children}</PageTransitionProvider>
+            <FloatingMusicPlayer />
           </AudioProvider>
         </MotionConfig>
       </body>

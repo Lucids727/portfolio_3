@@ -30,6 +30,7 @@ export function WorkSection() {
         {siteConfig.work.map((item) => (
           <article
             key={item.slug}
+            id={`work-${item.slug}`}
             style={{ backgroundColor: item.tint }}
             className="relative overflow-hidden rounded-3xl border border-[#E06C8E]/25 p-6 transition hover:border-[#E06C8E]/50 sm:p-8"
           >

@@ -43,7 +43,7 @@ export default async function WorkStoryPage({
         className="sticky top-4 z-30 mb-10 flex items-center justify-between gap-3"
       >
         <SlideLink
-          href="/#work"
+          href="/"
           direction="back"
           className="font-mono-label inline-flex items-center gap-2 rounded-full border border-[#E06C8E]/30 bg-white/90 px-4 py-2 text-xs text-[#1A1517] shadow-sm backdrop-blur-md transition hover:border-[#B83E64] hover:text-[#B83E64]"
         >

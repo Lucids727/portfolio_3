@@ -8,12 +8,16 @@ interface AudioContextValue {
   soundEnabled: boolean;
   isPlaying: boolean;
   isMuted: boolean;
+  volume: number;
   currentTime: number;
   duration: number;
+  fullscreen: boolean;
+  setFullscreen: (open: boolean) => void;
   enterSite: () => void;
   toggleSoundPreference: () => void;
   togglePlay: () => void;
   toggleMute: () => void;
+  setVolume: (v: number) => void;
   seek: (time: number) => void;
 }
 
@@ -25,8 +29,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolumeState] = useState(0.45);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
 
   useEffect(() => {
     try {
@@ -102,6 +108,17 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     setIsMuted(audio.muted);
   }, []);
 
+  const setVolume = useCallback((v: number) => {
+    const clamped = Math.max(0, Math.min(1, v));
+    setVolumeState(clamped);
+    const audio = audioRef.current;
+    if (audio) {
+      audio.volume = clamped;
+      audio.muted = clamped === 0;
+    }
+    setIsMuted(clamped === 0);
+  }, []);
+
   const seek = useCallback((time: number) => {
     const audio = audioRef.current;
     if (!audio || !Number.isFinite(time)) return;
@@ -123,12 +140,16 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         soundEnabled,
         isPlaying,
         isMuted,
+        volume,
         currentTime,
         duration,
+        fullscreen,
+        setFullscreen,
         enterSite,
         toggleSoundPreference,
         togglePlay,
         toggleMute,
+        setVolume,
         seek,
       }}
     >
