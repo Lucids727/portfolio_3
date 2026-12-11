@@ -13,13 +13,13 @@ export function VisitorsCard() {
   useEffect(() => {
     let sessionId = "";
     try {
-      sessionId = sessionStorage.getItem("luicds_sid") || "";
+      sessionId = sessionStorage.getItem("lucids_sid") || "";
       if (!sessionId) {
         sessionId =
           typeof crypto !== "undefined" && crypto.randomUUID
             ? crypto.randomUUID()
             : "v-" + Math.random().toString(36).slice(2, 12);
-        sessionStorage.setItem("luicds_sid", sessionId);
+        sessionStorage.setItem("lucids_sid", sessionId);
       }
     } catch {
       sessionId = "v-" + Math.random().toString(36).slice(2, 12);

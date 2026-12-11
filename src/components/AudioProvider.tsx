@@ -30,7 +30,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      if (sessionStorage.getItem("luicds_entered") === "1") {
+      if (sessionStorage.getItem("lucids_entered") === "1") {
         setEntered(true);
       }
     } catch {
@@ -67,7 +67,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const enterSite = useCallback(() => {
     setEntered(true);
     try {
-      sessionStorage.setItem("luicds_entered", "1");
+      sessionStorage.setItem("lucids_entered", "1");
     } catch {
       // ignore
     }

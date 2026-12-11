@@ -42,13 +42,13 @@ export interface StackItem {
 }
 
 export const siteConfig = {
-  handle: "luicds",
-  displayName: "Luicds",
+  handle: "lucids",
+  displayName: "Lucids",
   jpStamp: "桜",
-  title: "luicds. — computer engineering & sakura",
+  title: "lucids. — computer engineering & sakura",
   description:
     "19yo second-year Computer Engineering student at UIT (VNU-HCM). Into C/C++, FPGA & IC design, cars, video editing, and teaching English.",
-  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://luicds-portfolio.vercel.app",
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://lucids-portfolio.vercel.app",
 
   // Hero & About
   oneLiner:
@@ -69,7 +69,7 @@ export const siteConfig = {
   discord: {
     userId: process.env.NEXT_PUBLIC_DISCORD_USER_ID || "1137968307350278174",
     // TODO: Replace with your exact Discord handle if different from handle
-    username: "luicds",
+    username: "lucids",
     profileUrl: "https://discord.com/users/1137968307350278174",
   },
   github: {
@@ -89,10 +89,10 @@ export const siteConfig = {
   // Social & Contact Links
   links: {
     // TODO: Replace with your real public email address
-    email: "hello@luicds.dev",
+    email: "hello@lucids.dev",
     github: "https://github.com/Lucids727",
     discordUserId: "1137968307350278174",
-    discordLabel: "luicds",
+    discordLabel: "lucids",
     tiktok: "https://www.tiktok.com/@lucids727",
     tiktokHandle: "@lucids727",
   },

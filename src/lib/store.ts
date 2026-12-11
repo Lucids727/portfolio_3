@@ -23,16 +23,16 @@ const HAS_REDIS = Boolean(REDIS_URL && REDIS_TOKEN);
 
 // In-memory fallback stores (persists within a warm Node process)
 const globalStore = globalThis as unknown as {
-  __luicds_guestbook?: GuestbookEntry[];
-  __luicds_visitors?: Map<string, number>;
-  __luicds_countries?: { date: string; counts: Map<string, number> };
-  __luicds_ratelimit?: Map<string, number[]>;
+  __lucids_guestbook?: GuestbookEntry[];
+  __lucids_visitors?: Map<string, number>;
+  __lucids_countries?: { date: string; counts: Map<string, number> };
+  __lucids_ratelimit?: Map<string, number[]>;
 };
 
 const DEFAULT_GUESTBOOK: GuestbookEntry[] = [
   {
     id: "seed-sakura-1",
-    name: "luicds",
+    name: "lucids",
     message: "welcome to my little corner of the internet — leave a note or draw a sakura petal.",
     createdAt: Date.now() - 1000 * 60 * 60 * 6,
   },
@@ -45,10 +45,10 @@ const DEFAULT_GUESTBOOK: GuestbookEntry[] = [
 ];
 
 function getMemoryGuestbook(): GuestbookEntry[] {
-  if (!globalStore.__luicds_guestbook) {
-    globalStore.__luicds_guestbook = [...DEFAULT_GUESTBOOK];
+  if (!globalStore.__lucids_guestbook) {
+    globalStore.__lucids_guestbook = [...DEFAULT_GUESTBOOK];
   }
-  return globalStore.__luicds_guestbook;
+  return globalStore.__lucids_guestbook;
 }
 
 function getTodayKey(): string {
@@ -108,9 +108,9 @@ export async function recordVisitor(sessionId: string, countryCode: string): Pro
   const code = (countryCode || "VN").toUpperCase().slice(0, 2);
 
   if (HAS_REDIS) {
-    const activeKey = "luicds:visitors:active";
-    const dailyKey = `luicds:visitors:day:${today}`;
-    const seenKey = `luicds:visitors:seen:${today}`;
+    const activeKey = "lucids:visitors:active";
+    const dailyKey = `lucids:visitors:day:${today}`;
+    const seenKey = `lucids:visitors:seen:${today}`;
 
     await redisCommand(["ZADD", activeKey, now, sessionId]);
     await redisCommand(["ZREMRANGEBYSCORE", activeKey, 0, cutoff]);
@@ -124,20 +124,20 @@ export async function recordVisitor(sessionId: string, countryCode: string): Pro
   }
 
   // In-memory fallback
-  if (!globalStore.__luicds_visitors) globalStore.__luicds_visitors = new Map();
-  const active = globalStore.__luicds_visitors;
+  if (!globalStore.__lucids_visitors) globalStore.__lucids_visitors = new Map();
+  const active = globalStore.__lucids_visitors;
   const isNewSession = !active.has(sessionId);
   active.set(sessionId, now);
   for (const [id, ts] of active.entries()) {
     if (ts < cutoff) active.delete(id);
   }
 
-  if (!globalStore.__luicds_countries || globalStore.__luicds_countries.date !== today) {
-    globalStore.__luicds_countries = { date: today, counts: new Map([["VN", 1]]) };
+  if (!globalStore.__lucids_countries || globalStore.__lucids_countries.date !== today) {
+    globalStore.__lucids_countries = { date: today, counts: new Map([["VN", 1]]) };
   }
   if (isNewSession) {
-    const prev = globalStore.__luicds_countries.counts.get(code) ?? 0;
-    globalStore.__luicds_countries.counts.set(code, prev + 1);
+    const prev = globalStore.__lucids_countries.counts.get(code) ?? 0;
+    globalStore.__lucids_countries.counts.set(code, prev + 1);
   }
 
   return getVisitorSnapshot();
@@ -149,8 +149,8 @@ export async function getVisitorSnapshot(): Promise<VisitorSnapshot> {
   const today = getTodayKey();
 
   if (HAS_REDIS) {
-    const activeKey = "luicds:visitors:active";
-    const dailyKey = `luicds:visitors:day:${today}`;
+    const activeKey = "lucids:visitors:active";
+    const dailyKey = `lucids:visitors:day:${today}`;
     await redisCommand(["ZREMRANGEBYSCORE", activeKey, 0, cutoff]);
     const hereNow = (await redisCommand<number>(["ZCARD", activeKey])) ?? 1;
     const rawHash = (await redisCommand<string[]>(["HGETALL", dailyKey])) ?? [];
@@ -171,14 +171,14 @@ export async function getVisitorSnapshot(): Promise<VisitorSnapshot> {
     };
   }
 
-  const active = globalStore.__luicds_visitors ?? new Map<string, number>();
+  const active = globalStore.__lucids_visitors ?? new Map<string, number>();
   for (const [id, ts] of active.entries()) {
     if (ts < cutoff) active.delete(id);
   }
-  if (!globalStore.__luicds_countries || globalStore.__luicds_countries.date !== today) {
-    globalStore.__luicds_countries = { date: today, counts: new Map([["VN", 1]]) };
+  if (!globalStore.__lucids_countries || globalStore.__lucids_countries.date !== today) {
+    globalStore.__lucids_countries = { date: today, counts: new Map([["VN", 1]]) };
   }
-  const countries = Array.from(globalStore.__luicds_countries.counts.entries())
+  const countries = Array.from(globalStore.__lucids_countries.counts.entries())
     .map(([code, count]) => ({ code, name: countryCodeToName(code), count }))
     .sort((a, b) => b.count - a.count);
   const totalToday = countries.reduce((acc, c) => acc + c.count, 0);
@@ -192,7 +192,7 @@ export async function getVisitorSnapshot(): Promise<VisitorSnapshot> {
 
 export async function listGuestbookEntries(): Promise<GuestbookEntry[]> {
   if (HAS_REDIS) {
-    const raw = await redisCommand<string[]>(["LRANGE", "luicds:guestbook:entries", 0, 29]);
+    const raw = await redisCommand<string[]>(["LRANGE", "lucids:guestbook:entries", 0, 29]);
     if (Array.isArray(raw)) {
       const parsed = raw
         .map((item) => {
@@ -211,8 +211,8 @@ export async function listGuestbookEntries(): Promise<GuestbookEntry[]> {
 
 export async function addGuestbookEntry(entry: GuestbookEntry): Promise<void> {
   if (HAS_REDIS) {
-    await redisCommand(["LPUSH", "luicds:guestbook:entries", JSON.stringify(entry)]);
-    await redisCommand(["LTRIM", "luicds:guestbook:entries", 0, 99]);
+    await redisCommand(["LPUSH", "lucids:guestbook:entries", JSON.stringify(entry)]);
+    await redisCommand(["LTRIM", "lucids:guestbook:entries", 0, 99]);
     return;
   }
   const list = getMemoryGuestbook();
@@ -222,7 +222,7 @@ export async function addGuestbookEntry(entry: GuestbookEntry): Promise<void> {
 
 export async function deleteGuestbookEntry(id: string): Promise<boolean> {
   if (HAS_REDIS) {
-    const raw = await redisCommand<string[]>(["LRANGE", "luicds:guestbook:entries", 0, 99]);
+    const raw = await redisCommand<string[]>(["LRANGE", "lucids:guestbook:entries", 0, 99]);
     if (!Array.isArray(raw)) return false;
     const target = raw.find((item) => {
       try {
@@ -232,7 +232,7 @@ export async function deleteGuestbookEntry(id: string): Promise<boolean> {
       }
     });
     if (!target) return false;
-    const removed = await redisCommand<number>(["LREM", "luicds:guestbook:entries", 1, target]);
+    const removed = await redisCommand<number>(["LREM", "lucids:guestbook:entries", 1, target]);
     return (removed ?? 0) > 0;
   }
   const list = getMemoryGuestbook();
@@ -245,7 +245,7 @@ export async function deleteGuestbookEntry(id: string): Promise<boolean> {
 export async function checkRateLimit(ip: string, limit = 3, windowMs = 10 * 60_000): Promise<boolean> {
   const safeIp = ip || "unknown";
   if (HAS_REDIS) {
-    const key = `luicds:rl:gb:${safeIp}`;
+    const key = `lucids:rl:gb:${safeIp}`;
     const count = await redisCommand<number>(["INCR", key]);
     if (count === 1) {
       await redisCommand(["PEXPIRE", key, windowMs]);
@@ -253,16 +253,16 @@ export async function checkRateLimit(ip: string, limit = 3, windowMs = 10 * 60_0
     return (count ?? 1) <= limit;
   }
 
-  if (!globalStore.__luicds_ratelimit) globalStore.__luicds_ratelimit = new Map();
+  if (!globalStore.__lucids_ratelimit) globalStore.__lucids_ratelimit = new Map();
   const now = Date.now();
-  const timestamps = (globalStore.__luicds_ratelimit.get(safeIp) ?? []).filter(
+  const timestamps = (globalStore.__lucids_ratelimit.get(safeIp) ?? []).filter(
     (t) => now - t < windowMs
   );
   if (timestamps.length >= limit) {
-    globalStore.__luicds_ratelimit.set(safeIp, timestamps);
+    globalStore.__lucids_ratelimit.set(safeIp, timestamps);
     return false;
   }
   timestamps.push(now);
-  globalStore.__luicds_ratelimit.set(safeIp, timestamps);
+  globalStore.__lucids_ratelimit.set(safeIp, timestamps);
   return true;
 }

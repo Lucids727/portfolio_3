@@ -1,4 +1,4 @@
-# luicds. — Personal Portfolio
+# lucids. — Personal Portfolio
 
 A personal portfolio website built with Next.js (App Router), TypeScript, Tailwind CSS, Framer Motion, and `cobe`, styled in a washi-white & sakura-pink Japanese palette.
 
