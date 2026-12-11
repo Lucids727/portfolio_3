@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useReducedMotion } from "framer-motion";
 
 interface Particle {
   x: number;
@@ -12,6 +11,7 @@ interface Particle {
   ty: number;
   size: number;
   alpha: number;
+  targetAlpha: number;
   nx: number;
   isSakura: boolean;
 }
@@ -26,7 +26,6 @@ export function ParticleLyricsCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const progressRef = useRef(progress);
-  const prefersReduced = useReducedMotion();
 
   progressRef.current = progress;
 
@@ -49,29 +48,29 @@ export function ParticleLyricsCanvas({
     const sCtx = sampleCanvas.getContext("2d");
     if (!sCtx) return;
 
-    const displayText = text || "♪ seisyun complex · kessoku band";
-    const baseSize = width < 520 ? 30 : 48;
+    const displayText = text || "♪ guitar, loneliness and blue planet";
+    const baseSize = width < 520 ? 30 : 46;
     const fontSize =
-      displayText.length > 34
-        ? Math.round(baseSize * 0.68)
-        : displayText.length > 24
-        ? Math.round(baseSize * 0.82)
+      displayText.length > 26
+        ? Math.round(baseSize * 0.72)
+        : displayText.length > 18
+        ? Math.round(baseSize * 0.86)
         : baseSize;
 
     sCtx.clearRect(0, 0, width, height);
     sCtx.fillStyle = "#1A1517";
     sCtx.textAlign = "center";
     sCtx.textBaseline = "middle";
-    sCtx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+    sCtx.font = `800 ${fontSize}px "Geist", system-ui, -apple-system, sans-serif`;
 
-    // Wrap into max 2 lines if long
-    const words = displayText.split(" ");
-    if (words.length >= 4 && displayText.length > 22) {
-      const mid = Math.ceil(words.length / 2);
-      const line1 = words.slice(0, mid).join(" ");
-      const line2 = words.slice(mid).join(" ");
-      sCtx.fillText(line1, width / 2, height / 2 - fontSize * 0.62, width - 36);
-      sCtx.fillText(line2, width / 2, height / 2 + fontSize * 0.62, width - 36);
+    // Split long lines cleanly at space or midpoint
+    if (displayText.length > 18) {
+      const spaceIdx = displayText.indexOf(" ", Math.floor(displayText.length * 0.4));
+      const splitAt = spaceIdx !== -1 ? spaceIdx : Math.ceil(displayText.length / 2);
+      const line1 = displayText.slice(0, splitAt).trim();
+      const line2 = displayText.slice(splitAt).trim();
+      sCtx.fillText(line1, width / 2, height / 2 - fontSize * 0.65, width - 36);
+      sCtx.fillText(line2, width / 2, height / 2 + fontSize * 0.65, width - 36);
     } else {
       sCtx.fillText(displayText, width / 2, height / 2, width - 36);
     }
@@ -82,31 +81,36 @@ export function ParticleLyricsCanvas({
     for (let y = 0; y < height; y += step) {
       for (let x = 0; x < width; x += step) {
         const alpha = imgData[(y * width + x) * 4 + 3];
-        if (alpha > 110) {
+        if (alpha > 105) {
           targets.push({ x, y });
         }
       }
     }
 
-    // Cap particle count for 60fps smoothness
     const maxParticles = 1150;
     const stride = Math.max(1, Math.ceil(targets.length / maxParticles));
     const sampled = targets.filter((_, idx) => idx % stride === 0);
 
     const existing = particlesRef.current;
+    const hasPrev = existing.length > 0;
+
+    // Spawn scattered particles around the target and fly them into crisp letterforms
     const nextParticles: Particle[] = sampled.map((pt, idx) => {
-      const prev = existing[idx % Math.max(1, existing.length)];
+      const prev = hasPrev ? existing[idx % existing.length] : null;
+      const angle = Math.random() * Math.PI * 2;
+      const scatter = hasPrev ? 26 : 55 + Math.random() * 95;
       return {
-        x: prev ? prev.x : Math.random() * width,
-        y: prev ? prev.y : Math.random() * height,
-        vx: prev ? prev.vx + (Math.random() - 0.5) * 1.4 : 0,
-        vy: prev ? prev.vy + (Math.random() - 0.5) * 1.4 : 0,
+        x: prev ? prev.x : pt.x + Math.cos(angle) * scatter,
+        y: prev ? prev.y : pt.y + Math.sin(angle) * scatter,
+        vx: (Math.random() - 0.5) * 4.5,
+        vy: (Math.random() - 0.5) * 4.5,
         tx: pt.x,
         ty: pt.y,
-        size: 1.4 + Math.random() * 1.1,
-        alpha: 0.72 + Math.random() * 0.28,
+        size: 1.45 + Math.random() * 1.15,
+        alpha: prev ? prev.alpha : 0,
+        targetAlpha: 0.78 + Math.random() * 0.22,
         nx: pt.x / Math.max(1, width),
-        isSakura: Math.random() > 0.72,
+        isSakura: Math.random() > 0.65,
       };
     });
 
@@ -123,17 +127,13 @@ export function ParticleLyricsCanvas({
 
       const prog = progressRef.current;
       for (const p of particlesRef.current) {
-        if (prefersReduced) {
-          p.x = p.tx;
-          p.y = p.ty;
-        } else {
-          const dx = p.tx - p.x;
-          const dy = p.ty - p.y;
-          p.vx = (p.vx + dx * 0.14) * 0.74;
-          p.vy = (p.vy + dy * 0.14) * 0.74;
-          p.x += p.vx + Math.sin(tick + p.tx * 0.03) * 0.12;
-          p.y += p.vy + Math.cos(tick + p.ty * 0.03) * 0.12;
-        }
+        const dx = p.tx - p.x;
+        const dy = p.ty - p.y;
+        p.vx = (p.vx + dx * 0.09) * 0.78;
+        p.vy = (p.vy + dy * 0.09) * 0.78;
+        p.x += p.vx + Math.sin(tick + p.tx * 0.03) * 0.14;
+        p.y += p.vy + Math.cos(tick + p.ty * 0.03) * 0.14;
+        p.alpha += (p.targetAlpha - p.alpha) * 0.12;
 
         const highlighted = p.nx <= prog + 0.08;
         ctx.globalAlpha = p.alpha;
@@ -151,16 +151,14 @@ export function ParticleLyricsCanvas({
       }
 
       ctx.restore();
-      if (!prefersReduced) {
-        rafId = window.requestAnimationFrame(render);
-      }
+      rafId = window.requestAnimationFrame(render);
     };
 
     render();
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [text, prefersReduced]);
+  }, [text]);
 
   return (
     <div className="relative h-[180px] w-full max-w-[780px] sm:h-[220px]">

@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { Maximize2, Mic2, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Maximize2, Pause, Play } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import { useAudio } from "./AudioProvider";
+import { HoverVolumeControl } from "./HoverVolumeControl";
 import { siteConfig } from "@/config/site";
 
 function formatTime(sec: number): string {
@@ -31,7 +32,6 @@ export function MusicPlayer() {
   const prefersReduced = useReducedMotion();
 
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-  const effectiveVol = isMuted ? 0 : volume;
 
   const activeLine =
     activeLyricIndex >= 0 ? lyrics[activeLyricIndex]?.text : lyrics[0]?.text;
@@ -41,33 +41,23 @@ export function MusicPlayer() {
       : lyrics[1]?.text;
 
   return (
-    <div className="space-y-3">
-      {/* Clickable 2-line Synced Lyrics Stage (opens dedicated particle lyrics view) */}
-      <button
-        type="button"
-        onClick={() => setFullscreen(true)}
-        aria-label="open dedicated particle lyrics view"
-        className="group shoji-card flex w-full cursor-pointer items-center justify-between gap-4 rounded-2xl px-4 py-3 text-left transition hover:border-[#E06C8E]/50 hover:bg-[#FDEFF3]/70"
-      >
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <Mic2 className="h-3 w-3 shrink-0 text-[#B83E64]" />
-            <span className="font-mono-label text-[10px] tracking-[0.14em] text-[#B83E64] uppercase">
-              synced lyrics
-            </span>
-          </div>
-          <p className="mt-1 truncate text-sm font-semibold text-[#1A1517]">
-            {activeLine || "kuraku semai no ga suki datta"}
+    <div className="space-y-4">
+      {/* Borderless Clickable Synced Lyrics directly on the page */}
+      <div className="flex justify-center pt-1">
+        <button
+          type="button"
+          onClick={() => setFullscreen(true)}
+          aria-label="open particle lyrics view"
+          className="group cursor-pointer space-y-1 px-3 py-1 text-center transition-transform duration-200 hover:scale-[1.02]"
+        >
+          <p className="font-display text-lg font-extrabold tracking-tight text-[#1A1517] transition-colors group-hover:text-[#B83E64] sm:text-xl">
+            {activeLine || "突然降る夕立 あぁ傘もないや嫌"}
           </p>
-          <p className="truncate text-xs text-[#5C4F54]/80">
-            {nextLine || "fukaku kaburu fuudo no naka"}
+          <p className="text-xs font-medium text-[#5C4F54]/75 transition-colors group-hover:text-[#5C4F54] sm:text-sm">
+            {nextLine || "空のご機嫌なんか知らない"}
           </p>
-        </div>
-
-        <span className="font-mono-label shrink-0 rounded-full border border-[#E06C8E]/30 bg-white px-3 py-1 text-[10px] tracking-[0.12em] text-[#B83E64] transition group-hover:bg-[#1A1517] group-hover:text-white">
-          particles ↗
-        </span>
-      </button>
+        </button>
+      </div>
 
       {/* Main Inline Player Card */}
       <div className="shoji-card relative w-full rounded-3xl p-4 sm:p-5">
@@ -112,33 +102,14 @@ export function MusicPlayer() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-full border border-[#E06C8E]/25 bg-white/80 pr-2.5 pl-1">
-              <button
-                type="button"
-                onClick={toggleMute}
-                aria-label={isMuted ? "unmute audio" : "mute audio"}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#5C4F54] transition hover:text-[#1A1517]"
-              >
-                {isMuted || volume === 0 ? (
-                  <VolumeX className="h-4 w-4" />
-                ) : (
-                  <Volume2 className="h-4 w-4" />
-                )}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={effectiveVol}
-                onChange={(e) => setVolume(Number(e.target.value))}
-                aria-label="hero player volume"
-                className="h-1 w-16 cursor-pointer appearance-none rounded-full accent-[#B83E64] sm:w-20"
-                style={{
-                  background: `linear-gradient(to right, #E06C8E ${effectiveVol * 100}%, rgba(246,194,208,0.55) ${effectiveVol * 100}%)`,
-                }}
-              />
-            </div>
+            <HoverVolumeControl
+              volume={volume}
+              isMuted={isMuted}
+              onToggleMute={toggleMute}
+              onChangeVolume={setVolume}
+              ariaLabel="hero player volume"
+              buttonAriaLabel={isMuted ? "unmute audio" : "mute audio"}
+            />
 
             <button
               type="button"

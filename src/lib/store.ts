@@ -17,6 +17,13 @@ export interface VisitorSnapshot {
   countries: { code: string; name: string; count: number }[];
 }
 
+export interface StoredRecentTrack {
+  title: string;
+  artist: string;
+  cover?: string;
+  playedAtMs: number;
+}
+
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, "");
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 const HAS_REDIS = Boolean(REDIS_URL && REDIS_TOKEN);
@@ -27,6 +34,7 @@ const globalStore = globalThis as unknown as {
   __lucids_visitors?: Map<string, number>;
   __lucids_countries?: { date: string; counts: Map<string, number> };
   __lucids_ratelimit?: Map<string, number[]>;
+  __lucids_recent_tracks?: StoredRecentTrack[];
 };
 
 const DEFAULT_GUESTBOOK: GuestbookEntry[] = [
@@ -265,4 +273,66 @@ export async function checkRateLimit(ip: string, limit = 3, windowMs = 10 * 60_0
   timestamps.push(now);
   globalStore.__lucids_ratelimit.set(safeIp, timestamps);
   return true;
+}
+
+export async function listRecentTracks(): Promise<StoredRecentTrack[]> {
+  if (HAS_REDIS) {
+    const raw = await redisCommand<string[]>(["LRANGE", "lucids:ytm:recent", 0, 9]);
+    if (Array.isArray(raw)) {
+      return raw
+        .map((s) => {
+          try {
+            return JSON.parse(s) as StoredRecentTrack;
+          } catch {
+            return null;
+          }
+        })
+        .filter((x): x is StoredRecentTrack => x !== null);
+    }
+  }
+  return [...(globalStore.__lucids_recent_tracks ?? [])];
+}
+
+export async function recordRecentTrack(track: {
+  title: string;
+  artist: string;
+  cover?: string;
+}): Promise<StoredRecentTrack[]> {
+  const title = track.title.trim().slice(0, 120);
+  const artist = track.artist.trim().slice(0, 120);
+  if (!title) return listRecentTracks();
+
+  const existing = await listRecentTracks();
+  const top = existing[0];
+  if (
+    top &&
+    top.title.toLowerCase() === title.toLowerCase() &&
+    top.artist.toLowerCase() === artist.toLowerCase()
+  ) {
+    return existing;
+  }
+
+  const next: StoredRecentTrack = {
+    title,
+    artist: artist || "unknown",
+    cover: track.cover,
+    playedAtMs: Date.now(),
+  };
+
+  if (HAS_REDIS) {
+    await redisCommand(["LPUSH", "lucids:ytm:recent", JSON.stringify(next)]);
+    await redisCommand(["LTRIM", "lucids:ytm:recent", 0, 9]);
+    return listRecentTracks();
+  }
+
+  const filtered = existing.filter(
+    (t) =>
+      !(
+        t.title.toLowerCase() === title.toLowerCase() &&
+        t.artist.toLowerCase() === artist.toLowerCase()
+      )
+  );
+  const updated = [next, ...filtered].slice(0, 10);
+  globalStore.__lucids_recent_tracks = updated;
+  return updated;
 }

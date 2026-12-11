@@ -81,7 +81,7 @@ export const siteConfig = {
 
   // Music Player & YouTube Music Recently Listened Fallback
   music: {
-    title: "seisyun complex",
+    title: "guitar, loneliness and blue planet",
     artist: "kessoku band",
     src: "/media/music.mp3",
     // TODO: Swap with custom album artwork if you'd like
@@ -89,13 +89,13 @@ export const siteConfig = {
   },
   recentTracksFallback: [
     {
-      title: "seisyun complex",
+      title: "guitar, loneliness and blue planet",
       artist: "kessoku band",
       cover: "/media/seisyun-cover.svg",
       playedAt: "recently",
     },
     {
-      title: "guitar, loneliness and blue planet",
+      title: "seisyun complex",
       artist: "kessoku band",
       cover: "/media/seisyun-cover.svg",
       playedAt: "earlier",

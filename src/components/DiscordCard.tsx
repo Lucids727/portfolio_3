@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Disc3, Gamepad2, MessageSquare, Music2 } from "lucide-react";
 import { siteConfig } from "@/config/site";
@@ -42,6 +42,8 @@ interface RecentTracksPayload {
   recent: RecentTrackItem[];
 }
 
+const LOCAL_HISTORY_KEY = "lucids_ytm_history";
+
 function resolveActivityImage(act?: LanyardActivity): string | null {
   const raw = act?.assets?.large_image;
   if (!raw) return null;
@@ -52,6 +54,15 @@ function resolveActivityImage(act?: LanyardActivity): string | null {
   return null;
 }
 
+function formatAgoMs(tsMs?: number, fallbackLabel = "recently"): string {
+  if (!tsMs) return fallbackLabel;
+  const diffMin = Math.max(1, Math.floor((Date.now() - tsMs) / 60_000));
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return `${diffH}h ago`;
+  return `${Math.floor(diffH / 24)}d ago`;
+}
+
 export function DiscordCard({
   onStatusChange,
 }: {
@@ -59,6 +70,20 @@ export function DiscordCard({
 }) {
   const [data, setData] = useState<LanyardData | null>(null);
   const [tracks, setTracks] = useState<RecentTracksPayload | null>(null);
+  const [localHistory, setLocalHistory] = useState<RecentTrackItem[]>([]);
+  const lastRecordedRef = useRef<string>("");
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as RecentTrackItem[];
+        if (Array.isArray(parsed)) setLocalHistory(parsed);
+      }
+    } catch {
+      // ignore storage issues
+    }
+  }, []);
 
   useEffect(() => {
     const uid = siteConfig.discord.userId;
@@ -125,6 +150,84 @@ export function DiscordCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Detect live YouTube Music or Spotify track and automatically record it into history
+  const ytMusicActivity = data?.activities?.find((a) =>
+    /youtube\s*music/i.test(a.name)
+  );
+  const liveTrack: { title: string; artist: string; cover?: string; via: string } | null =
+    ytMusicActivity?.details
+      ? {
+          title: ytMusicActivity.details,
+          artist: ytMusicActivity.state || "youtube music",
+          cover: resolveActivityImage(ytMusicActivity) || undefined,
+          via: "now playing on youtube music",
+        }
+      : data?.spotify
+      ? {
+          title: data.spotify.song,
+          artist: data.spotify.artist,
+          cover: data.spotify.album_art_url || undefined,
+          via: "listening live",
+        }
+      : tracks?.nowPlaying
+      ? {
+          title: tracks.nowPlaying.title,
+          artist: tracks.nowPlaying.artist,
+          cover: tracks.nowPlaying.cover,
+          via: "now playing on youtube music",
+        }
+      : null;
+
+  useEffect(() => {
+    if (!liveTrack?.title) return;
+    const sig = `${liveTrack.title}::${liveTrack.artist}`.toLowerCase();
+    if (lastRecordedRef.current === sig) return;
+    lastRecordedRef.current = sig;
+
+    const entry: RecentTrackItem = {
+      title: liveTrack.title,
+      artist: liveTrack.artist,
+      cover: liveTrack.cover,
+      playedAt: "now",
+      playedAtMs: Date.now(),
+    };
+
+    setLocalHistory((prev) => {
+      const deduped = prev.filter(
+        (t) => `${t.title}::${t.artist}`.toLowerCase() !== sig
+      );
+      const next = [entry, ...deduped].slice(0, 10);
+      try {
+        localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+
+    fetch("/api/recent-tracks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: liveTrack.title,
+        artist: liveTrack.artist,
+        cover: liveTrack.cover,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { recent?: RecentTrackItem[] } | null) => {
+        if (json?.recent) {
+          setTracks((prev) => ({
+            source: "lanyard-history",
+            live: true,
+            nowPlaying: prev?.nowPlaying ?? null,
+            recent: json.recent!,
+          }));
+        }
+      })
+      .catch(() => {});
+  }, [liveTrack?.title, liveTrack?.artist, liveTrack?.cover]);
+
   const status: DiscordStatus = data?.discord_status || "offline";
   const statusBadge =
     status === "online"
@@ -140,49 +243,35 @@ export function DiscordCard({
       ? `https://cdn.discordapp.com/avatars/${data.discord_user.id}/${data.discord_user.avatar}.png?size=128`
       : siteConfig.avatar;
 
-  // Detect YouTube Music activity in Discord Rich Presence if active
-  const ytMusicActivity = data?.activities?.find((a) =>
-    /youtube\s*music/i.test(a.name)
-  );
   const gameActivity = data?.activities?.find(
     (a) => a.type !== 2 && a.type !== 4 && !/youtube\s*music/i.test(a.name)
   );
 
-  const recentList = tracks?.recent ?? siteConfig.recentTracksFallback;
-  const featuredTrack: RecentTrackItem & { isLive: boolean; via: string } =
-    ytMusicActivity
-      ? {
-          title: ytMusicActivity.details || "listening on youtube music",
-          artist: ytMusicActivity.state || "youtube music",
-          cover:
-            resolveActivityImage(ytMusicActivity) || siteConfig.music.cover,
-          playedAt: "now",
-          isLive: true,
-          via: "now playing on youtube music",
-        }
-      : data?.spotify
-      ? {
-          title: data.spotify.song,
-          artist: data.spotify.artist,
-          cover: data.spotify.album_art_url || siteConfig.music.cover,
-          playedAt: "now",
-          isLive: true,
-          via: "listening live",
-        }
-      : tracks?.nowPlaying
-      ? {
-          ...tracks.nowPlaying,
-          cover: tracks.nowPlaying.cover || siteConfig.music.cover,
-          isLive: true,
-          via: "now playing on youtube music",
-        }
-      : {
-          ...(recentList[0] ?? siteConfig.recentTracksFallback[0]),
-          cover:
-            recentList[0]?.cover || siteConfig.music.cover,
-          isLive: false,
-          via: tracks?.live ? "last listened to · youtube music" : "on rotation · youtube music",
-        };
+  // Merge server recorded tracks + browser localStorage history, excluding currently playing track
+  const mergedMap = new Map<string, RecentTrackItem>();
+  for (const item of [...localHistory, ...(tracks?.recent ?? []), ...siteConfig.recentTracksFallback]) {
+    const key = `${item.title}::${item.artist}`.toLowerCase();
+    if (!mergedMap.has(key)) mergedMap.set(key, item);
+  }
+  const currentSig = liveTrack
+    ? `${liveTrack.title}::${liveTrack.artist}`.toLowerCase()
+    : "";
+  const recentList = Array.from(mergedMap.values()).filter(
+    (item) => `${item.title}::${item.artist}`.toLowerCase() !== currentSig
+  );
+
+  const featuredTrack = liveTrack
+    ? {
+        ...liveTrack,
+        cover: liveTrack.cover || siteConfig.music.cover,
+        isLive: true,
+      }
+    : {
+        ...(recentList[0] ?? siteConfig.recentTracksFallback[0]),
+        cover: recentList[0]?.cover || siteConfig.music.cover,
+        isLive: false,
+        via: tracks?.live ? "last listened to · youtube music" : "on rotation · youtube music",
+      };
 
   return (
     <div className="shoji-card min-h-[300px] rounded-3xl p-5 sm:p-6">
@@ -198,9 +287,8 @@ export function DiscordCard({
         </span>
       </div>
 
-      {/* 2-Column Split: Featured Artwork Left, Details + Discord + Recently Right */}
+      {/* 2-Column Split */}
       <div className="mt-5 grid grid-cols-1 items-start gap-6 md:grid-cols-12">
-        {/* Left Album Cover */}
         <div className="md:col-span-4">
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-[#E06C8E]/30 bg-[#FDEFF3] shadow-sm">
             {featuredTrack.cover ? (
@@ -218,7 +306,6 @@ export function DiscordCard({
           </div>
         </div>
 
-        {/* Right Details */}
         <div className="min-w-0 md:col-span-8">
           <p className="font-mono-label flex items-center gap-1.5 text-[11px] text-[#B83E64]">
             <span
@@ -301,7 +388,7 @@ export function DiscordCard({
                     </div>
                   </div>
                   <span className="font-mono-label shrink-0 text-[10px] text-[#5C4F54]">
-                    {item.playedAt}
+                    {formatAgoMs(item.playedAtMs, item.playedAt)}
                   </span>
                 </li>
               ))}

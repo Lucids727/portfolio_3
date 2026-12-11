@@ -1,13 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { siteConfig } from "@/config/site";
+import { listRecentTracks, recordRecentTrack } from "@/lib/store";
 
-export const revalidate = 120;
+export const dynamic = "force-dynamic";
 
 export interface RecentTrackItem {
   title: string;
   artist: string;
   cover?: string;
   playedAt: string;
+  playedAtMs?: number;
   url?: string;
 }
 
@@ -24,17 +26,17 @@ export async function GET() {
   const lfmUser = process.env.LASTFM_USERNAME?.trim();
   const lfmKey = process.env.LASTFM_API_KEY?.trim();
 
-  // 1. ListenBrainz (free, zero API key; works with YouTube Music via Web Scrobbler / Pano Scrobbler)
+  // 1. ListenBrainz
   if (lbUser) {
     try {
       const [playingRes, listensRes] = await Promise.all([
         fetch(
           `https://api.listenbrainz.org/1/user/${encodeURIComponent(lbUser)}/playing-now`,
-          { next: { revalidate: 30 } }
+          { cache: "no-store" }
         ),
         fetch(
-          `https://api.listenbrainz.org/1/user/${encodeURIComponent(lbUser)}/listens?count=4`,
-          { next: { revalidate: 120 } }
+          `https://api.listenbrainz.org/1/user/${encodeURIComponent(lbUser)}/listens?count=5`,
+          { cache: "no-store" }
         ),
       ]);
 
@@ -63,6 +65,7 @@ export async function GET() {
             title: String(l.track_metadata!.track_name),
             artist: String(l.track_metadata!.artist_name || "unknown"),
             playedAt: l.listened_at ? formatAgo(l.listened_at) : "recently",
+            playedAtMs: l.listened_at ? l.listened_at * 1000 : undefined,
           }));
 
         if (recent.length > 0 || nowPlaying) {
@@ -79,14 +82,14 @@ export async function GET() {
     }
   }
 
-  // 2. Last.fm (free; works with YouTube Music via Web Scrobbler / Pano Scrobbler)
+  // 2. Last.fm
   if (lfmUser && lfmKey) {
     try {
       const res = await fetch(
         `https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=${encodeURIComponent(
           lfmUser
-        )}&api_key=${encodeURIComponent(lfmKey)}&format=json&limit=4`,
-        { next: { revalidate: 120 } }
+        )}&api_key=${encodeURIComponent(lfmKey)}&format=json&limit=5`,
+        { cache: "no-store" }
       );
       if (res.ok) {
         const data = await res.json();
@@ -112,11 +115,13 @@ export async function GET() {
             title: t.name,
             artist: t.artist?.["#text"] || "unknown",
             cover: img || undefined,
-            playedAt: t["@attr"]?.nowplaying === "true"
-              ? "now"
-              : t.date?.uts
-              ? formatAgo(Number(t.date.uts))
-              : "recently",
+            playedAt:
+              t["@attr"]?.nowplaying === "true"
+                ? "now"
+                : t.date?.uts
+                ? formatAgo(Number(t.date.uts))
+                : "recently",
+            playedAtMs: t.date?.uts ? Number(t.date.uts) * 1000 : undefined,
             url: t.url,
           };
           if (t["@attr"]?.nowplaying === "true") {
@@ -131,7 +136,7 @@ export async function GET() {
             source: "lastfm",
             live: true,
             nowPlaying,
-            recent: recent.slice(0, 3),
+            recent,
           });
         }
       }
@@ -140,11 +145,61 @@ export async function GET() {
     }
   }
 
-  // 3. Graceful curated fallback
+  // 3. Recorded tracks from live Lanyard YouTube Music Rich Presence
+  const stored = await listRecentTracks();
+  if (stored.length > 0) {
+    return NextResponse.json({
+      source: "lanyard-history",
+      live: true,
+      nowPlaying: null,
+      recent: stored.map((s) => ({
+        title: s.title,
+        artist: s.artist,
+        cover: s.cover,
+        playedAt: formatAgo(Math.floor(s.playedAtMs / 1000)),
+        playedAtMs: s.playedAtMs,
+      })),
+    });
+  }
+
+  // 4. Fallback
   return NextResponse.json({
     source: "fallback",
     live: false,
     nowPlaying: null,
     recent: siteConfig.recentTracksFallback,
   });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = (await req.json()) as {
+      title?: unknown;
+      artist?: unknown;
+      cover?: unknown;
+    };
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const artist = typeof body.artist === "string" ? body.artist.trim() : "";
+    const cover =
+      typeof body.cover === "string" && body.cover.startsWith("http")
+        ? body.cover
+        : undefined;
+
+    if (!title) {
+      return NextResponse.json({ error: "missing title" }, { status: 400 });
+    }
+
+    const updated = await recordRecentTrack({ title, artist, cover });
+    return NextResponse.json({
+      recent: updated.map((s) => ({
+        title: s.title,
+        artist: s.artist,
+        cover: s.cover,
+        playedAt: formatAgo(Math.floor(s.playedAtMs / 1000)),
+        playedAtMs: s.playedAtMs,
+      })),
+    });
+  } catch {
+    return NextResponse.json({ error: "invalid payload" }, { status: 400 });
+  }
 }

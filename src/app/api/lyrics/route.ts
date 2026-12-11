@@ -22,69 +22,56 @@ function parseLrc(raw?: string | null): LyricLine[] {
   return lines.sort((a, b) => a.time - b.time);
 }
 
-const FALLBACK_ROMAJI: LyricLine[] = [
-  { time: 12.6, text: "kuraku semai no ga suki datta" },
-  { time: 15.16, text: "fukaku kaburu fuudo no naka" },
-  { time: 17.66, text: "mujou na sekai o uranda me wa" },
-  { time: 20.2, text: "doushiyou mo naku ai o hoshiteta" },
-  { time: 27.8, text: "ame ni nureru no ga suki datta" },
-  { time: 30.28, text: "kumotta kao ga niau kara" },
-  { time: 32.86, text: "arashi ni obieteru furi o shite" },
-  { time: 35.36, text: "sora ga wareru no o matte itanda" },
-];
-
-const FALLBACK_JAPANESE: LyricLine[] = [
-  { time: 12.6, text: "暗く狭いのが好きだった" },
-  { time: 15.16, text: "深く被るフードの中" },
-  { time: 17.66, text: "無情な世界を恨んだ目は" },
-  { time: 20.2, text: "どうしようもなく愛を欲してた" },
-  { time: 27.8, text: "雨に濡れるのが好きだった" },
-  { time: 30.28, text: "曇った顔が似合うから" },
-  { time: 32.86, text: "嵐に怯えてるフリをして" },
-  { time: 35.36, text: "空が割れるのを待っていたんだ" },
+const FALLBACK_LINES: LyricLine[] = [
+  { time: 14.83, text: "突然降る夕立 あぁ傘もないや嫌" },
+  { time: 20.74, text: "空のご機嫌なんか知らない" },
+  { time: 24.74, text: "季節の変わり目の服は 何着りゃいいんだろ" },
+  { time: 30.61, text: "春と秋 どこいっちゃったんだよ" },
+  { time: 34.86, text: "息も出来ない 情報の圧力" },
+  { time: 39.68, text: "めまいの螺旋だ わたしはどこにいる" },
 ];
 
 export async function GET() {
   try {
-    const res = await fetch(
-      "https://lrclib.net/api/search?q=seisyun+complex+kessoku+band",
+    // Direct lookup for synced 3:48 Guitar, Loneliness and Blue Planet
+    const res = await fetch("https://lrclib.net/api/get/19108911", {
+      headers: { "User-Agent": "lucids-portfolio/1.0" },
+      next: { revalidate: 86400 },
+    });
+    if (res.ok) {
+      const item = (await res.json()) as { syncedLyrics?: string };
+      const parsed = parseLrc(item?.syncedLyrics);
+      if (parsed.length > 0) {
+        return NextResponse.json({ source: "lrclib", lines: parsed });
+      }
+    }
+
+    const searchRes = await fetch(
+      "https://lrclib.net/api/search?q=guitar+loneliness+and+blue+planet+kessoku+band",
       {
         headers: { "User-Agent": "lucids-portfolio/1.0" },
         next: { revalidate: 86400 },
       }
     );
-    if (!res.ok) throw new Error(`lrclib ${res.status}`);
-    const items = (await res.json()) as {
-      duration?: number;
-      syncedLyrics?: string;
-    }[];
-
-    const jpEntry = items.find(
-      (i) =>
-        i.syncedLyrics &&
-        /[\u3040-\u30ff\u4e00-\u9faf]/.test(i.syncedLyrics) &&
-        (i.duration ?? 0) > 150
-    );
-    const romajiEntry = items.find(
-      (i) =>
-        i.syncedLyrics &&
-        !/[\u3040-\u30ff\u4e00-\u9faf]/.test(i.syncedLyrics) &&
-        (i.duration ?? 0) > 150
-    );
-
-    const japanese = parseLrc(jpEntry?.syncedLyrics);
-    const romaji = parseLrc(romajiEntry?.syncedLyrics);
-
-    return NextResponse.json({
-      source: "lrclib",
-      romaji: romaji.length > 0 ? romaji : FALLBACK_ROMAJI,
-      japanese: japanese.length > 0 ? japanese : FALLBACK_JAPANESE,
-    });
+    if (searchRes.ok) {
+      const items = (await searchRes.json()) as {
+        duration?: number;
+        syncedLyrics?: string;
+      }[];
+      const match = items.find(
+        (i) => i.syncedLyrics && (i.duration ?? 0) > 200
+      );
+      const parsed = parseLrc(match?.syncedLyrics);
+      if (parsed.length > 0) {
+        return NextResponse.json({ source: "lrclib", lines: parsed });
+      }
+    }
   } catch {
-    return NextResponse.json({
-      source: "fallback",
-      romaji: FALLBACK_ROMAJI,
-      japanese: FALLBACK_JAPANESE,
-    });
+    // fall through
   }
+
+  return NextResponse.json({
+    source: "fallback",
+    lines: FALLBACK_LINES,
+  });
 }
