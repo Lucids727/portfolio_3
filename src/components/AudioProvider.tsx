@@ -1,0 +1,144 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { siteConfig } from "@/config/site";
+
+interface AudioContextValue {
+  entered: boolean;
+  soundEnabled: boolean;
+  isPlaying: boolean;
+  isMuted: boolean;
+  currentTime: number;
+  duration: number;
+  enterSite: () => void;
+  toggleSoundPreference: () => void;
+  togglePlay: () => void;
+  toggleMute: () => void;
+  seek: (time: number) => void;
+}
+
+const AudioCtx = createContext<AudioContextValue | null>(null);
+
+export function AudioProvider({ children }: { children: React.ReactNode }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [entered, setEntered] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("luicds_entered") === "1") {
+        setEntered(true);
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }, []);
+
+  useEffect(() => {
+    const audio = new Audio(siteConfig.music.src);
+    audio.loop = true;
+    audio.preload = "none";
+    audio.volume = 0.45;
+    audioRef.current = audio;
+
+    const onLoaded = () => setDuration(audio.duration || 0);
+    const onTime = () => setCurrentTime(audio.currentTime || 0);
+    const onPlay = () => setIsPlaying(true);
+    const onPause = () => setIsPlaying(false);
+
+    audio.addEventListener("loadedmetadata", onLoaded);
+    audio.addEventListener("timeupdate", onTime);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+
+    return () => {
+      audio.pause();
+      audio.removeEventListener("loadedmetadata", onLoaded);
+      audio.removeEventListener("timeupdate", onTime);
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
+    };
+  }, []);
+
+  const enterSite = useCallback(() => {
+    setEntered(true);
+    try {
+      sessionStorage.setItem("luicds_entered", "1");
+    } catch {
+      // ignore
+    }
+    const audio = audioRef.current;
+    if (audio && soundEnabled) {
+      audio.muted = false;
+      setIsMuted(false);
+      audio.play().catch(() => {
+        // Browser may still block if triggered non-interactively
+      });
+    }
+  }, [soundEnabled]);
+
+  const toggleSoundPreference = useCallback(() => {
+    setSoundEnabled((prev) => !prev);
+  }, []);
+
+  const togglePlay = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.muted = !audio.muted;
+    setIsMuted(audio.muted);
+  }, []);
+
+  const seek = useCallback((time: number) => {
+    const audio = audioRef.current;
+    if (!audio || !Number.isFinite(time)) return;
+    audio.currentTime = Math.max(0, Math.min(time, audio.duration || 0));
+    setCurrentTime(audio.currentTime);
+  }, []);
+
+  useEffect(() => {
+    if (!entered) return;
+    document.title = isPlaying
+      ? `▶ ${siteConfig.music.title} · ${siteConfig.music.artist}`
+      : siteConfig.title;
+  }, [entered, isPlaying]);
+
+  return (
+    <AudioCtx.Provider
+      value={{
+        entered,
+        soundEnabled,
+        isPlaying,
+        isMuted,
+        currentTime,
+        duration,
+        enterSite,
+        toggleSoundPreference,
+        togglePlay,
+        toggleMute,
+        seek,
+      }}
+    >
+      {children}
+    </AudioCtx.Provider>
+  );
+}
+
+export function useAudio() {
+  const ctx = useContext(AudioCtx);
+  if (!ctx) throw new Error("useAudio must be used inside AudioProvider");
+  return ctx;
+}

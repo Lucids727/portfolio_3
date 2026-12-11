@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Sakura disc cover art">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF7F9" />
+      <stop offset="55%" stop-color="#FDE8EE" />
+      <stop offset="100%" stop-color="#F7C7D6" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E06C8E" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#E06C8E" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="400" height="400" rx="32" fill="url(#bg)" />
+  <circle cx="200" cy="200" r="160" fill="url(#glow)" />
+  <circle cx="200" cy="200" r="126" fill="none" stroke="#E06C8E" stroke-opacity="0.28" stroke-width="1.5" />
+  <circle cx="200" cy="200" r="92" fill="none" stroke="#1A1517" stroke-opacity="0.1" stroke-width="1" stroke-dasharray="4 6" />
+  <!-- Stylized 5-petal sakura emblem -->
+  <g transform="translate(200 200)" fill="#E06C8E" fill-opacity="0.86">
+    <path d="M0,-14 C-16,-48 -30,-74 0,-86 C30,-74 16,-48 0,-14 Z" transform="rotate(0)" />
+    <path d="M0,-14 C-16,-48 -30,-74 0,-86 C30,-74 16,-48 0,-14 Z" transform="rotate(72)" />
+    <path d="M0,-14 C-16,-48 -30,-74 0,-86 C30,-74 16,-48 0,-14 Z" transform="rotate(144)" />
+    <path d="M0,-14 C-16,-48 -30,-74 0,-86 C30,-74 16,-48 0,-14 Z" transform="rotate(216)" />
+    <path d="M0,-14 C-16,-48 -30,-74 0,-86 C30,-74 16,-48 0,-14 Z" transform="rotate(288)" />
+    <circle cx="0" cy="0" r="16" fill="#FAF7F8" stroke="#B83E64" stroke-width="2" />
+    <circle cx="0" cy="0" r="5" fill="#B83E64" />
+  </g>
+</svg>

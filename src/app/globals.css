@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #faf7f8;
+  --surface: rgba(255, 255, 255, 0.84);
+  --surface-blush: #fdeff3;
+  --border: rgba(224, 108, 142, 0.22);
+  --border-strong: rgba(224, 108, 142, 0.42);
+  --ink: #1a1517;
+  --ink-muted: #5c4f54;
+  --sakura: #e06c8e;
+  --sakura-accessible: #b83e64;
+  --sakura-soft: #f6c2d0;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg);
+    color: var(--ink);
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: #f6c2d0;
+    color: #1a1517;
+  }
+}
+
+.font-display {
+  font-family: var(--font-anybody), var(--font-geist-sans), sans-serif;
+}
+
+.font-mono-label {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+.shoji-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px -18px rgba(184, 62, 100, 0.16);
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 640px;
+}
+
+.sakura-gradient-text {
+  background: linear-gradient(135deg, #1a1517 18%, #b83e64 78%, #e06c8e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 28s linear infinite;
+}
+
+.marquee-wrapper:hover .animate-marquee {
+  animation-play-state: paused;
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 16s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-marquee,
+  .animate-spin-slow {
+    animation: none !important;
+  }
+}
