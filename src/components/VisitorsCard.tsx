@@ -47,7 +47,7 @@ export function VisitorsCard() {
   }, []);
 
   return (
-    <div className="shoji-card grid grid-cols-1 gap-6 rounded-3xl p-5 sm:grid-cols-2">
+    <div className="shoji-card grid min-h-[148px] grid-cols-1 gap-6 rounded-3xl p-5 sm:grid-cols-2">
       {/* Here now */}
       <div className="flex flex-col justify-between">
         <div className="flex items-center gap-2">

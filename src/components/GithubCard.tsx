@@ -45,7 +45,7 @@ export function GithubCard() {
   }, []);
 
   return (
-    <div className="shoji-card rounded-3xl p-5">
+    <div className="shoji-card min-h-[210px] rounded-3xl p-5">
       <div className="flex items-center justify-between gap-3">
         <span className="font-mono-label text-[11px] tracking-[0.14em] text-[#5C4F54] uppercase">
           github · contributions

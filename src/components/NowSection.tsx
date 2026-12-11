@@ -78,11 +78,11 @@ export function NowSection({
           <WeatherCard onTempLoaded={setTemp} />
         </div>
 
-        {/* Bottom row: Discord + GitHub */}
-        <div className="md:col-span-6">
+        {/* Bottom row: YouTube Music + Discord full width, GitHub full width */}
+        <div className="md:col-span-12">
           <DiscordCard onStatusChange={onDiscordStatus} />
         </div>
-        <div className="md:col-span-6">
+        <div className="md:col-span-12">
           <GithubCard />
         </div>
       </div>

@@ -79,7 +79,7 @@ export const siteConfig = {
     profileUrl: "https://github.com/Lucids727",
   },
 
-  // Music Player
+  // Music Player & YouTube Music Recently Listened Fallback
   music: {
     title: "seisyun complex",
     artist: "kessoku band",
@@ -87,6 +87,26 @@ export const siteConfig = {
     // TODO: Swap with custom album artwork if you'd like
     cover: "/media/seisyun-cover.svg",
   },
+  recentTracksFallback: [
+    {
+      title: "seisyun complex",
+      artist: "kessoku band",
+      cover: "/media/seisyun-cover.svg",
+      playedAt: "recently",
+    },
+    {
+      title: "guitar, loneliness and blue planet",
+      artist: "kessoku band",
+      cover: "/media/seisyun-cover.svg",
+      playedAt: "earlier",
+    },
+    {
+      title: "if i could be a constellation",
+      artist: "kessoku band",
+      cover: "/media/seisyun-cover.svg",
+      playedAt: "earlier",
+    },
+  ],
 
   // Social & Contact Links
   links: {

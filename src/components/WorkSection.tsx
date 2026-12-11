@@ -74,6 +74,7 @@ export function WorkSection() {
                   <SlideLink
                     href={`/work/${item.slug}`}
                     direction="forward"
+                    returnId={`work-${item.slug}`}
                     className="font-mono-label inline-flex items-center gap-2 rounded-full bg-[#1A1517] px-4 py-2 text-xs text-white transition hover:bg-[#B83E64]"
                   >
                     <span>the story</span>

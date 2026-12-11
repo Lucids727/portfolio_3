@@ -52,6 +52,8 @@ A personal portfolio website built with Next.js (App Router), TypeScript, Tailwi
 | `UPSTASH_REDIS_REST_URL` | No | Optional Upstash Redis REST URL for persistent visitors & guestbook across serverless restarts. Falls back to in-memory store. |
 | `UPSTASH_REDIS_REST_TOKEN` | No | Optional Upstash Redis REST token. |
 | `GUESTBOOK_ADMIN_SECRET` | Recommended | Bearer token required to moderate/delete entries via `DELETE /api/guestbook?id=<id>`. |
+| `LISTENBRAINZ_USERNAME` | No | Optional ListenBrainz username (free, no key) for live YouTube Music scrobbling via Web Scrobbler / Pano Scrobbler. |
+| `LASTFM_USERNAME` / `LASTFM_API_KEY` | No | Alternative to ListenBrainz for live YouTube Music scrobbling. |
 
 ---
 

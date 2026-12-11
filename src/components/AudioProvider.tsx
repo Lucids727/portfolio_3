@@ -1,7 +1,10 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { siteConfig } from "@/config/site";
+import type { LyricLine } from "@/app/api/lyrics/route";
+
+export type LyricLang = "romaji" | "japanese";
 
 interface AudioContextValue {
   entered: boolean;
@@ -12,7 +15,11 @@ interface AudioContextValue {
   currentTime: number;
   duration: number;
   fullscreen: boolean;
+  lyricLang: LyricLang;
+  lyrics: LyricLine[];
+  activeLyricIndex: number;
   setFullscreen: (open: boolean) => void;
+  setLyricLang: (lang: LyricLang) => void;
   enterSite: () => void;
   toggleSoundPreference: () => void;
   togglePlay: () => void;
@@ -33,6 +40,11 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  const [lyricLang, setLyricLang] = useState<LyricLang>("romaji");
+  const [lyricsData, setLyricsData] = useState<{
+    romaji: LyricLine[];
+    japanese: LyricLine[];
+  }>({ romaji: [], japanese: [] });
 
   useEffect(() => {
     try {
@@ -42,6 +54,23 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore storage access issues
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/lyrics")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setLyricsData({
+          romaji: Array.isArray(data.romaji) ? data.romaji : [],
+          japanese: Array.isArray(data.japanese) ? data.japanese : [],
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -126,6 +155,24 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     setCurrentTime(audio.currentTime);
   }, []);
 
+  const lyrics = useMemo(
+    () => (lyricLang === "japanese" ? lyricsData.japanese : lyricsData.romaji),
+    [lyricLang, lyricsData]
+  );
+
+  const activeLyricIndex = useMemo(() => {
+    if (lyrics.length === 0) return -1;
+    let idx = -1;
+    for (let i = 0; i < lyrics.length; i++) {
+      if (currentTime + 0.15 >= lyrics[i].time) {
+        idx = i;
+      } else {
+        break;
+      }
+    }
+    return idx;
+  }, [currentTime, lyrics]);
+
   useEffect(() => {
     if (!entered) return;
     document.title = isPlaying
@@ -144,7 +191,11 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         currentTime,
         duration,
         fullscreen,
+        lyricLang,
+        lyrics,
+        activeLyricIndex,
         setFullscreen,
+        setLyricLang,
         enterSite,
         toggleSoundPreference,
         togglePlay,

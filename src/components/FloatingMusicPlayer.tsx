@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Maximize2, Minimize2, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useAudio } from "./AudioProvider";
+import { ParticleLyricsCanvas } from "./ParticleLyricsCanvas";
 import { siteConfig } from "@/config/site";
 
 function formatTime(sec: number): string {
@@ -24,14 +25,17 @@ export function FloatingMusicPlayer() {
     currentTime,
     duration,
     fullscreen,
+    lyricLang,
+    lyrics,
+    activeLyricIndex,
     setFullscreen,
+    setLyricLang,
     togglePlay,
     toggleMute,
     setVolume,
     seek,
   } = useAudio();
   const pathname = usePathname();
-  const prefersReduced = useReducedMotion();
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
 
   const isStoryPage = pathname.startsWith("/work");
@@ -56,6 +60,21 @@ export function FloatingMusicPlayer() {
   }, [fullscreen, setFullscreen]);
 
   const effectiveVol = isMuted ? 0 : volume;
+  const activeLine =
+    activeLyricIndex >= 0
+      ? lyrics[activeLyricIndex]
+      : lyrics[0] || { time: 0, text: "♪ seisyun complex · kessoku band" };
+  const nextLine =
+    activeLyricIndex >= 0 ? lyrics[activeLyricIndex + 1] : lyrics[1];
+
+  let lineProgress = 0;
+  if (activeLyricIndex >= 0 && activeLine) {
+    const endT = nextLine?.time ?? activeLine.time + 3.2;
+    lineProgress = Math.max(
+      0,
+      Math.min(1, (currentTime - activeLine.time) / Math.max(0.8, endT - activeLine.time))
+    );
+  }
 
   return (
     <>
@@ -77,16 +96,17 @@ export function FloatingMusicPlayer() {
               height={28}
               className="h-7 w-7 shrink-0 rounded-full border border-[#E06C8E]/30 object-cover"
             />
-            <div className="min-w-0 max-w-[110px] sm:max-w-[170px]">
+            <div className="min-w-0 max-w-[110px] sm:max-w-[180px]">
               <p className="truncate text-xs font-medium text-[#1A1517]">
                 {siteConfig.music.title}
               </p>
               <p className="font-mono-label truncate text-[10px] text-[#5C4F54]">
-                {siteConfig.music.artist}
+                {isPlaying && activeLyricIndex >= 0
+                  ? activeLine.text
+                  : siteConfig.music.artist}
               </p>
             </div>
 
-            {/* Mini Player Volume Control */}
             <div className="flex items-center gap-1.5 border-l border-[#E06C8E]/20 pl-2">
               <button
                 type="button"
@@ -139,7 +159,7 @@ export function FloatingMusicPlayer() {
         )}
       </AnimatePresence>
 
-      {/* Fullscreen Sakura Player Modal */}
+      {/* Dedicated Fullscreen Particle Lyrics & Song View */}
       <AnimatePresence>
         {fullscreen && (
           <motion.div
@@ -148,52 +168,88 @@ export function FloatingMusicPlayer() {
             exit={{ opacity: 0 }}
             role="dialog"
             aria-modal="true"
-            aria-label="full-screen music player"
-            className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-[#FAF7F8]/95 px-6 backdrop-blur-xl"
+            aria-label="full-screen particle lyrics player"
+            className="fixed inset-0 z-[70] flex flex-col items-center justify-between bg-[#FAF7F8]/95 px-5 py-7 backdrop-blur-xl sm:px-8 sm:py-10"
           >
-            <button
-              type="button"
-              onClick={() => setFullscreen(false)}
-              aria-label="close full-screen player"
-              className="font-mono-label absolute top-6 right-6 inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#E06C8E]/30 bg-white/80 px-3.5 py-1.5 text-xs text-[#5C4F54] transition hover:text-[#1A1517]"
-            >
-              <span>esc</span>
-              <Minimize2 className="h-3.5 w-3.5" />
-              <X className="h-3.5 w-3.5" />
-            </button>
-
-            <div className="relative flex flex-col items-center text-center">
-              <div className="relative mb-8 flex h-52 w-52 items-center justify-center">
-                {!prefersReduced && isPlaying && (
-                  <>
-                    <span className="absolute inset-0 animate-ping rounded-full bg-[#F6C2D0]/45" />
-                    <span className="absolute -inset-4 rounded-full border border-[#E06C8E]/25" />
-                  </>
-                )}
-                <div className="relative h-48 w-48 overflow-hidden rounded-full border-2 border-[#E06C8E]/40 bg-[#FDEFF3] shadow-[0_24px_60px_-20px_rgba(184,62,100,0.45)]">
-                  <Image
-                    src={siteConfig.music.cover}
-                    alt={siteConfig.music.title}
-                    width={192}
-                    height={192}
-                    className={`h-full w-full object-cover ${
-                      isPlaying && !prefersReduced ? "animate-spin-slow" : ""
-                    }`}
-                  />
+            {/* Top Bar */}
+            <div className="flex w-full max-w-[840px] items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Image
+                  src={siteConfig.music.cover}
+                  alt={siteConfig.music.title}
+                  width={36}
+                  height={36}
+                  className="h-9 w-9 rounded-xl border border-[#E06C8E]/35 object-cover"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-[#1A1517]">
+                    {siteConfig.music.title}
+                  </p>
+                  <p className="font-mono-label text-[11px] text-[#5C4F54]">
+                    {siteConfig.music.artist} · 青春コンプレックス
+                  </p>
                 </div>
               </div>
 
-              <span className="font-mono-label text-xs tracking-[0.22em] text-[#B83E64] uppercase">
-                青春コンプレックス · audio
-              </span>
-              <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#1A1517] sm:text-4xl">
-                {siteConfig.music.title}
-              </h2>
-              <p className="font-mono-label mt-1 text-sm text-[#5C4F54]">
-                {siteConfig.music.artist}
-              </p>
+              <div className="flex items-center gap-2">
+                <div className="flex rounded-full border border-[#E06C8E]/25 bg-white/85 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setLyricLang("romaji")}
+                    className={`font-mono-label cursor-pointer rounded-full px-2.5 py-1 text-[11px] transition ${
+                      lyricLang === "romaji"
+                        ? "bg-[#1A1517] text-white"
+                        : "text-[#5C4F54] hover:text-[#1A1517]"
+                    }`}
+                  >
+                    romaji
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLyricLang("japanese")}
+                    className={`font-mono-label cursor-pointer rounded-full px-2.5 py-1 text-[11px] transition ${
+                      lyricLang === "japanese"
+                        ? "bg-[#1A1517] text-white"
+                        : "text-[#5C4F54] hover:text-[#1A1517]"
+                    }`}
+                  >
+                    日本語
+                  </button>
+                </div>
 
-              <div className="mt-8 flex w-72 items-center gap-3 sm:w-96">
+                <button
+                  type="button"
+                  onClick={() => setFullscreen(false)}
+                  aria-label="close full-screen player"
+                  className="font-mono-label inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E06C8E]/30 bg-white/85 px-3.5 py-1.5 text-xs text-[#5C4F54] transition hover:text-[#1A1517]"
+                >
+                  <span>esc</span>
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Centerpiece: Particle-Animated Lyrics */}
+            <div className="flex w-full max-w-[840px] flex-col items-center text-center">
+              <ParticleLyricsCanvas
+                text={activeLine.text}
+                progress={lineProgress}
+              />
+
+              <div className="mt-4 max-w-xl space-y-1.5">
+                <p className="text-base font-semibold text-[#1A1517] sm:text-lg">
+                  {activeLine.text}
+                </p>
+                {nextLine && (
+                  <p className="text-sm text-[#5C4F54]/70">{nextLine.text}</p>
+                )}
+              </div>
+            </div>
+
+            {/* Bottom Controls */}
+            <div className="shoji-card w-full max-w-[680px] rounded-3xl px-5 py-4">
+              <div className="flex items-center gap-3">
                 <span className="font-mono-label w-9 text-[11px] text-[#5C4F54]">
                   {formatTime(currentTime)}
                 </span>
@@ -205,30 +261,53 @@ export function FloatingMusicPlayer() {
                   onChange={(e) => seek(Number(e.target.value))}
                   aria-label="seek track progress"
                   className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#F6C2D0]/60 accent-[#B83E64]"
+                  style={{
+                    background: `linear-gradient(to right, #E06C8E ${
+                      duration > 0 ? (currentTime / duration) * 100 : 0
+                    }%, rgba(246,194,208,0.5) ${
+                      duration > 0 ? (currentTime / duration) * 100 : 0
+                    }%)`,
+                  }}
                 />
                 <span className="font-mono-label w-9 text-right text-[11px] text-[#5C4F54]">
                   {formatTime(duration)}
                 </span>
               </div>
 
-              <div className="mt-6 flex items-center gap-4">
-                <button
-                  type="button"
-                  onClick={toggleMute}
-                  aria-label={isMuted ? "unmute" : "mute"}
-                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#E06C8E]/30 bg-white text-[#5C4F54] transition hover:text-[#1A1517]"
-                >
-                  {isMuted || volume === 0 ? (
-                    <VolumeX className="h-4 w-4" />
-                  ) : (
-                    <Volume2 className="h-4 w-4" />
-                  )}
-                </button>
+              <div className="mt-3.5 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleMute}
+                    aria-label={isMuted ? "unmute" : "mute"}
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#E06C8E]/30 bg-white text-[#5C4F54] transition hover:text-[#1A1517]"
+                  >
+                    {isMuted || volume === 0 ? (
+                      <VolumeX className="h-4 w-4" />
+                    ) : (
+                      <Volume2 className="h-4 w-4" />
+                    )}
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={effectiveVol}
+                    onChange={(e) => setVolume(Number(e.target.value))}
+                    aria-label="fullscreen player volume"
+                    className="h-1.5 w-24 cursor-pointer appearance-none rounded-full accent-[#B83E64]"
+                    style={{
+                      background: `linear-gradient(to right, #E06C8E ${effectiveVol * 100}%, rgba(246,194,208,0.55) ${effectiveVol * 100}%)`,
+                    }}
+                  />
+                </div>
+
                 <button
                   type="button"
                   onClick={togglePlay}
                   aria-label={isPlaying ? "pause" : "play"}
-                  className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#1A1517] text-white shadow-lg transition hover:bg-[#B83E64]"
+                  className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#1A1517] text-white shadow-md transition hover:bg-[#B83E64]"
                 >
                   {isPlaying ? (
                     <Pause className="h-5 w-5" />
@@ -236,19 +315,6 @@ export function FloatingMusicPlayer() {
                     <Play className="h-5 w-5 translate-x-[1px]" />
                   )}
                 </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={effectiveVol}
-                  onChange={(e) => setVolume(Number(e.target.value))}
-                  aria-label="fullscreen player volume"
-                  className="h-1.5 w-24 cursor-pointer appearance-none rounded-full accent-[#B83E64]"
-                  style={{
-                    background: `linear-gradient(to right, #E06C8E ${effectiveVol * 100}%, rgba(246,194,208,0.55) ${effectiveVol * 100}%)`,
-                  }}
-                />
               </div>
             </div>
           </motion.div>

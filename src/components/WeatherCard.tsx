@@ -56,7 +56,7 @@ export function WeatherCard({
   const w = weather;
 
   return (
-    <div className="shoji-card rounded-3xl p-5">
+    <div className="shoji-card min-h-[300px] rounded-3xl p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <span className="font-mono-label text-[11px] tracking-[0.14em] text-[#5C4F54] uppercase">

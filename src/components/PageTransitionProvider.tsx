@@ -13,7 +13,11 @@ type Phase =
   | "enter-from-left";
 
 interface TransitionContextValue {
-  navigateWithSlide: (href: string, direction: "forward" | "back") => void;
+  navigateWithSlide: (
+    href: string,
+    direction: "forward" | "back",
+    returnId?: string
+  ) => void;
 }
 
 const TransitionCtx = createContext<TransitionContextValue>({
@@ -21,6 +25,7 @@ const TransitionCtx = createContext<TransitionContextValue>({
 });
 
 const RETURN_Y_KEY = "lucids_return_y";
+const RETURN_ID_KEY = "lucids_return_id";
 
 export function PageTransitionProvider({
   children,
@@ -33,6 +38,13 @@ export function PageTransitionProvider({
   const pendingDirRef = useRef<Direction>("none");
   const navTimerRef = useRef<number | null>(null);
 
+  // Prefetch home route when viewing a story so going back has zero server stall
+  useEffect(() => {
+    if (pathname.startsWith("/work")) {
+      router.prefetch("/");
+    }
+  }, [pathname, router]);
+
   useEffect(() => {
     const dir = pendingDirRef.current;
     pendingDirRef.current = "none";
@@ -42,7 +54,6 @@ export function PageTransitionProvider({
       return;
     }
 
-    // Keep incoming page invisible & offscreen while settling scroll
     const startPhase: Phase =
       dir === "forward" ? "enter-from-right" : "enter-from-left";
     setPhase(startPhase);
@@ -60,29 +71,39 @@ export function PageTransitionProvider({
 
     if (dir === "back" && pathname === "/") {
       let targetY = 0;
+      let returnId = "";
       try {
         const rawY = sessionStorage.getItem(RETURN_Y_KEY);
+        returnId = sessionStorage.getItem(RETURN_ID_KEY) || "";
         if (rawY !== null) {
           targetY = Math.max(0, Number(rawY) || 0);
-          sessionStorage.removeItem(RETURN_Y_KEY);
         }
+        sessionStorage.removeItem(RETURN_Y_KEY);
+        sessionStorage.removeItem(RETURN_ID_KEY);
       } catch {
-        // ignore storage errors
+        // ignore
       }
 
-      if (targetY > 0) {
+      if (targetY > 0 || returnId) {
         const html = document.documentElement;
         const prevBehavior = html.style.scrollBehavior;
         html.style.scrollBehavior = "auto";
-        const deadline = performance.now() + 800;
+        const deadline = performance.now() + 900;
 
         const waitUntilSeated = () => {
+          const anchor = returnId ? document.getElementById(returnId) : null;
+          const computedY = anchor
+            ? Math.max(0, Math.round(anchor.getBoundingClientRect().top + window.scrollY - 96))
+            : targetY;
+
+          const desiredY = anchor ? computedY : targetY;
           const maxScroll = Math.max(0, html.scrollHeight - window.innerHeight);
-          const clampedTarget = Math.min(targetY, maxScroll);
+          const clampedTarget = Math.min(desiredY, maxScroll);
           window.scrollTo(0, clampedTarget);
 
           const ready =
-            maxScroll >= targetY - 10 &&
+            (!returnId || Boolean(anchor)) &&
+            maxScroll >= desiredY - 10 &&
             Math.abs(window.scrollY - clampedTarget) < 6;
 
           if (ready || performance.now() >= deadline) {
@@ -111,7 +132,7 @@ export function PageTransitionProvider({
   }, [pathname]);
 
   const navigateWithSlide = useCallback(
-    (href: string, direction: "forward" | "back") => {
+    (href: string, direction: "forward" | "back", returnId?: string) => {
       if (navTimerRef.current) {
         window.clearTimeout(navTimerRef.current);
       }
@@ -119,6 +140,9 @@ export function PageTransitionProvider({
       if (direction === "forward" && pathname === "/") {
         try {
           sessionStorage.setItem(RETURN_Y_KEY, String(Math.round(window.scrollY)));
+          if (returnId) {
+            sessionStorage.setItem(RETURN_ID_KEY, returnId);
+          }
         } catch {
           // ignore
         }
@@ -133,7 +157,7 @@ export function PageTransitionProvider({
         } else {
           router.push(href);
         }
-      }, 260);
+      }, 240);
     },
     [pathname, router]
   );
@@ -164,7 +188,7 @@ export function PageTransitionProvider({
           opacity,
           transition: isSnapReset
             ? "none"
-            : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease",
+            : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease",
           willChange: phase === "idle" ? "auto" : "transform, opacity",
         }}
       >
@@ -177,11 +201,13 @@ export function PageTransitionProvider({
 export function SlideLink({
   href,
   direction,
+  returnId,
   className,
   children,
 }: {
   href: string;
   direction: "forward" | "back";
+  returnId?: string;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -195,7 +221,7 @@ export function SlideLink({
           return;
         }
         e.preventDefault();
-        navigateWithSlide(href, direction);
+        navigateWithSlide(href, direction, returnId);
       }}
       className={className}
     >
