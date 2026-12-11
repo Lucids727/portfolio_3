@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { siteConfig } from "@/config/site";
 import { VisitorsCard } from "./VisitorsCard";
 import { WeatherCard } from "./WeatherCard";
 import { DiscordCard } from "./DiscordCard";
 import { GithubCard } from "./GithubCard";
+import { TopSongsCard } from "./TopSongsCard";
 
 const GlobeCard = dynamic(
   () => import("./GlobeCard").then((m) => m.GlobeCard),
@@ -78,13 +80,20 @@ export function NowSection({
           <WeatherCard onTempLoaded={setTemp} />
         </div>
 
-        {/* Bottom row: YouTube Music + Discord full width, GitHub full width */}
+        {/* Bottom row: YouTube Music + Discord full width, Top 3 Songs Today (and optional GitHub toggle) */}
         <div className="md:col-span-12">
           <DiscordCard onStatusChange={onDiscordStatus} />
         </div>
-        <div className="md:col-span-12">
-          <GithubCard />
-        </div>
+        {siteConfig.widgets.showTopSongs && (
+          <div className="md:col-span-12">
+            <TopSongsCard />
+          </div>
+        )}
+        {siteConfig.widgets.showGithubContributions && (
+          <div className="md:col-span-12">
+            <GithubCard />
+          </div>
+        )}
       </div>
     </section>
   );

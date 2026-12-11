@@ -5,7 +5,7 @@ A personal portfolio website built with Next.js (App Router), TypeScript, Tailwi
 ## Features
 
 - **Hold-to-enter intro gate** with sound preference toggle (no audio autoplay prior to gesture).
-- **Hero** with live Ho Chi Minh City local clock (`Asia/Ho_Chi_Minh`), Discord status badge, bio, contact/social pills, and an inline + floating music player (`seisyun complex` · `kessoku band`) with full-screen modal.
+- **Hero** with live Ho Chi Minh City local clock (`Asia/Ho_Chi_Minh`), Discord status badge, bio, contact/social pills, and an inline + floating music player (`guitar, loneliness and blue planet` · `kessoku band`) with synced particle lyrics view.
 - **Now (`what's happening, live`)**:
   - Draggable 3D WebGL globe (`cobe`) with scroll-linked zoom and Ho Chi Minh City pin.
   - Live visitors (`here now` + `today` country breakdown).
@@ -68,7 +68,9 @@ Look for `// TODO:` comments in `src/config/site.ts` to swap placeholders (such 
 Media files live in `public/media/`:
 - `public/media/avatar.png`
 - `public/media/music.mp3`
-- `public/media/seisyun-cover.svg`
+- `public/media/track-cover.svg`
+
+> **Tip:** To re-enable the GitHub contributions heatmap card in `#now`, set `widgets.showGithubContributions: true` in `src/config/site.ts`.
 
 ---
 

@@ -24,6 +24,13 @@ export interface StoredRecentTrack {
   playedAtMs: number;
 }
 
+export interface StoredTopTrack {
+  title: string;
+  artist: string;
+  cover?: string;
+  plays: number;
+}
+
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, "");
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 const HAS_REDIS = Boolean(REDIS_URL && REDIS_TOKEN);
@@ -35,6 +42,7 @@ const globalStore = globalThis as unknown as {
   __lucids_countries?: { date: string; counts: Map<string, number> };
   __lucids_ratelimit?: Map<string, number[]>;
   __lucids_recent_tracks?: StoredRecentTrack[];
+  __lucids_top_tracks?: { date: string; map: Map<string, StoredTopTrack> };
 };
 
 const DEFAULT_GUESTBOOK: GuestbookEntry[] = [
@@ -319,11 +327,44 @@ export async function recordRecentTrack(track: {
     playedAtMs: Date.now(),
   };
 
+  // Increment today's play count for Top 3 Songs of the Day
+  const today = getTodayKey();
+  const trackKey = `${title.toLowerCase()}::${(artist || "unknown").toLowerCase()}`;
+
   if (HAS_REDIS) {
     await redisCommand(["LPUSH", "lucids:ytm:recent", JSON.stringify(next)]);
     await redisCommand(["LTRIM", "lucids:ytm:recent", 0, 9]);
+    const topKey = `lucids:ytm:top:${today}`;
+    const existingRaw = await redisCommand<string>(["HGET", topKey, trackKey]);
+    let prevPlays = 0;
+    if (existingRaw) {
+      try {
+        prevPlays = (JSON.parse(existingRaw) as StoredTopTrack).plays || 0;
+      } catch {
+        prevPlays = 0;
+      }
+    }
+    const topPayload: StoredTopTrack = {
+      title,
+      artist: artist || "unknown",
+      cover: track.cover,
+      plays: prevPlays + 1,
+    };
+    await redisCommand(["HSET", topKey, trackKey, JSON.stringify(topPayload)]);
+    await redisCommand(["EXPIRE", topKey, 60 * 60 * 36]);
     return listRecentTracks();
   }
+
+  if (!globalStore.__lucids_top_tracks || globalStore.__lucids_top_tracks.date !== today) {
+    globalStore.__lucids_top_tracks = { date: today, map: new Map() };
+  }
+  const prevTop = globalStore.__lucids_top_tracks.map.get(trackKey);
+  globalStore.__lucids_top_tracks.map.set(trackKey, {
+    title,
+    artist: artist || "unknown",
+    cover: track.cover || prevTop?.cover,
+    plays: (prevTop?.plays ?? 0) + 1,
+  });
 
   const filtered = existing.filter(
     (t) =>
@@ -335,4 +376,28 @@ export async function recordRecentTrack(track: {
   const updated = [next, ...filtered].slice(0, 10);
   globalStore.__lucids_recent_tracks = updated;
   return updated;
+}
+
+export async function listTopTracksToday(): Promise<StoredTopTrack[]> {
+  const today = getTodayKey();
+  if (HAS_REDIS) {
+    const rawHash = (await redisCommand<string[]>(["HGETALL", `lucids:ytm:top:${today}`])) ?? [];
+    const items: StoredTopTrack[] = [];
+    for (let i = 1; i < rawHash.length; i += 2) {
+      try {
+        const parsed = JSON.parse(rawHash[i]) as StoredTopTrack;
+        if (parsed?.title) items.push(parsed);
+      } catch {
+        // ignore
+      }
+    }
+    return items.sort((a, b) => b.plays - a.plays).slice(0, 3);
+  }
+
+  if (!globalStore.__lucids_top_tracks || globalStore.__lucids_top_tracks.date !== today) {
+    return [];
+  }
+  return Array.from(globalStore.__lucids_top_tracks.map.values())
+    .sort((a, b) => b.plays - a.plays)
+    .slice(0, 3);
 }

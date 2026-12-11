@@ -214,6 +214,31 @@ export function DiscordCard({
       return next;
     });
 
+    // Also track today's play counts locally for TopSongsCard
+    try {
+      const todayKey =
+        "lucids_ytm_top_" +
+        new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
+          new Date()
+        );
+      const rawTop = localStorage.getItem(todayKey);
+      const topMap = (rawTop ? JSON.parse(rawTop) : {}) as Record<
+        string,
+        { title: string; artist: string; cover?: string; plays: number }
+      >;
+      const prevEntry = topMap[sig];
+      topMap[sig] = {
+        title: liveTrack.title,
+        artist: liveTrack.artist,
+        cover: liveTrack.cover || prevEntry?.cover,
+        plays: (prevEntry?.plays ?? 0) + 1,
+      };
+      localStorage.setItem(todayKey, JSON.stringify(topMap));
+      window.dispatchEvent(new Event("lucids-ytm-updated"));
+    } catch {
+      // ignore
+    }
+
     fetch("/api/recent-tracks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -232,6 +257,7 @@ export function DiscordCard({
             nowPlaying: prev?.nowPlaying ?? null,
             recent: json.recent!,
           }));
+          window.dispatchEvent(new Event("lucids-ytm-updated"));
         }
       })
       .catch(() => {});

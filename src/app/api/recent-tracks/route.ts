@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { siteConfig } from "@/config/site";
 import { isValidMusicTrack } from "@/lib/musicFilter";
-import { listRecentTracks, recordRecentTrack } from "@/lib/store";
+import {
+  listRecentTracks,
+  listTopTracksToday,
+  recordRecentTrack,
+  type StoredTopTrack,
+} from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +27,33 @@ function formatAgo(tsSec: number): string {
   return `${Math.floor(diffH / 24)}d ago`;
 }
 
+function deriveTopFromRecent(items: RecentTrackItem[]): StoredTopTrack[] {
+  const counts = new Map<string, StoredTopTrack>();
+  for (const item of items) {
+    if (!isValidMusicTrack(item.title, item.artist)) continue;
+    const k = `${item.title.toLowerCase()}::${item.artist.toLowerCase()}`;
+    const prev = counts.get(k);
+    counts.set(k, {
+      title: item.title,
+      artist: item.artist,
+      cover: item.cover || prev?.cover,
+      plays: (prev?.plays ?? 0) + 1,
+    });
+  }
+  return Array.from(counts.values())
+    .sort((a, b) => b.plays - a.plays)
+    .slice(0, 3);
+}
+
+const FALLBACK_TOP: StoredTopTrack[] = siteConfig.recentTracksFallback.map(
+  (t, idx) => ({
+    title: t.title,
+    artist: t.artist,
+    cover: t.cover,
+    plays: 3 - idx,
+  })
+);
+
 export async function GET() {
   const lbUser = process.env.LISTENBRAINZ_USERNAME?.trim();
   const lfmUser = process.env.LASTFM_USERNAME?.trim();
@@ -36,7 +68,7 @@ export async function GET() {
           { cache: "no-store" }
         ),
         fetch(
-          `https://api.listenbrainz.org/1/user/${encodeURIComponent(lbUser)}/listens?count=5`,
+          `https://api.listenbrainz.org/1/user/${encodeURIComponent(lbUser)}/listens?count=10`,
           { cache: "no-store" }
         ),
       ]);
@@ -74,7 +106,8 @@ export async function GET() {
             source: "listenbrainz",
             live: true,
             nowPlaying,
-            recent,
+            recent: recent.slice(0, 5),
+            topToday: deriveTopFromRecent(recent),
           });
         }
       }
@@ -89,7 +122,7 @@ export async function GET() {
       const res = await fetch(
         `https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=${encodeURIComponent(
           lfmUser
-        )}&api_key=${encodeURIComponent(lfmKey)}&format=json&limit=5`,
+        )}&api_key=${encodeURIComponent(lfmKey)}&format=json&limit=10`,
         { cache: "no-store" }
       );
       if (res.ok) {
@@ -137,7 +170,8 @@ export async function GET() {
             source: "lastfm",
             live: true,
             nowPlaying,
-            recent,
+            recent: recent.slice(0, 5),
+            topToday: deriveTopFromRecent(recent),
           });
         }
       }
@@ -147,21 +181,26 @@ export async function GET() {
   }
 
   // 3. Recorded tracks from live Lanyard YouTube Music Rich Presence
-  const stored = (await listRecentTracks()).filter((s) =>
-    isValidMusicTrack(s.title, s.artist)
-  );
-  if (stored.length > 0) {
+  const [stored, topToday] = await Promise.all([
+    listRecentTracks(),
+    listTopTracksToday(),
+  ]);
+  const validStored = stored.filter((s) => isValidMusicTrack(s.title, s.artist));
+  const validTop = topToday.filter((s) => isValidMusicTrack(s.title, s.artist));
+
+  if (validStored.length > 0 || validTop.length > 0) {
     return NextResponse.json({
       source: "lanyard-history",
       live: true,
       nowPlaying: null,
-      recent: stored.map((s) => ({
+      recent: validStored.map((s) => ({
         title: s.title,
         artist: s.artist,
         cover: s.cover,
         playedAt: formatAgo(Math.floor(s.playedAtMs / 1000)),
         playedAtMs: s.playedAtMs,
       })),
+      topToday: validTop.length > 0 ? validTop : FALLBACK_TOP,
     });
   }
 
@@ -171,6 +210,7 @@ export async function GET() {
     live: false,
     nowPlaying: null,
     recent: siteConfig.recentTracksFallback,
+    topToday: FALLBACK_TOP,
   });
 }
 
@@ -193,6 +233,7 @@ export async function POST(req: NextRequest) {
     }
 
     const updated = await recordRecentTrack({ title, artist, cover });
+    const topToday = await listTopTracksToday();
     return NextResponse.json({
       recent: updated.map((s) => ({
         title: s.title,
@@ -201,6 +242,7 @@ export async function POST(req: NextRequest) {
         playedAt: formatAgo(Math.floor(s.playedAtMs / 1000)),
         playedAtMs: s.playedAtMs,
       })),
+      topToday,
     });
   } catch {
     return NextResponse.json({ error: "invalid payload" }, { status: 400 });
