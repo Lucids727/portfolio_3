@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { ArrowDown, Check, Copy, Mail } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { smoothScrollToId } from "@/lib/scroll";
 import { MusicPlayer } from "./MusicPlayer";
 
 function getLocalHcmTime(): string {
@@ -79,6 +80,10 @@ export function HeroSection({
 
         <a
           href="#now"
+          onClick={(e) => {
+            e.preventDefault();
+            smoothScrollToId("now", 850);
+          }}
           className="font-mono-label inline-flex items-center gap-2 rounded-full border border-[#E06C8E]/30 bg-white/80 px-3.5 py-1.5 text-xs text-[#5C4F54] transition hover:border-[#E06C8E] hover:text-[#1A1517]"
         >
           <span className={`h-2 w-2 rounded-full ${statusColor}`} />
@@ -178,9 +183,13 @@ export function HeroSection({
       <div className="flex items-center justify-between pt-2">
         <a
           href="#now"
-          className="font-mono-label inline-flex items-center gap-2 text-xs tracking-[0.14em] text-[#5C4F54] transition hover:text-[#B83E64]"
+          onClick={(e) => {
+            e.preventDefault();
+            smoothScrollToId("now", 850);
+          }}
+          className="font-mono-label group inline-flex items-center gap-2 text-xs tracking-[0.14em] text-[#5C4F54] transition hover:text-[#B83E64]"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#E06C8E]/35 bg-white/80">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#E06C8E]/35 bg-white/80 transition-transform duration-300 group-hover:translate-y-1">
             <ArrowDown className="h-3.5 w-3.5 text-[#B83E64]" />
           </span>
           <span>scroll down</span>

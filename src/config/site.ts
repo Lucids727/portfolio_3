@@ -88,8 +88,7 @@ export const siteConfig = {
 
   // Social & Contact Links
   links: {
-    // TODO: Replace with your real public email address
-    email: "hello@lucids.dev",
+    email: "duonganhquan76@gmail.com",
     github: "https://github.com/Lucids727",
     discordUserId: "1137968307350278174",
     discordLabel: "lucids",
@@ -97,57 +96,78 @@ export const siteConfig = {
     tiktokHandle: "@lucids727",
   },
 
+  // Pinned TikTok Videos
+  tiktokPinnedVideos: [
+    {
+      id: "7717663446745058567",
+      label: "01",
+      title: "realistic car driving edit",
+      url: "https://www.tiktok.com/@lucids727/video/7717663446745058567",
+    },
+    {
+      id: "7640869602322369800",
+      label: "02",
+      title: "porsche gt3 rs · attiva",
+      url: "https://www.tiktok.com/@lucids727/video/7640869602322369800",
+    },
+    {
+      id: "7640078313012137224",
+      label: "03",
+      title: "mazda 787b · highway legends",
+      url: "https://www.tiktok.com/@lucids727/video/7640078313012137224",
+    },
+  ],
+
   // Work & Coursework Cards
   work: [
     {
       slug: "tiktok",
       index: "01 / 03",
-      role: "creator & video editor",
+      role: "video editor · davinci resolve 20",
       title: "lucids727",
-      tagline: "short-form automotive & tech gadget edits",
+      tagline: "short-form car & motion edits in davinci resolve 20",
       description:
-        "a tiktok channel mixing clean car rollers, snappy beat-synced cuts, and hands-on tech gadget clips edited frame by frame.",
+        "a tiktok channel dedicated to tight car edits, velocity-synced cuts, fusion transitions, and color grades built inside davinci resolve 20.",
       tint: "rgba(224, 108, 142, 0.08)",
       accent: "#E06C8E",
       stats: [
-        // TODO: Update with exact real view / follower / video counts from your TikTok analytics
-        { label: "fps timeline", value: 60, suffix: "fps" },
-        { label: "focus pillars", value: 3 },
-        { label: "cut precision", value: 16, suffix: "ms" },
+        { label: "editor", value: 20, prefix: "dr " },
+        { label: "pinned edits", value: 3 },
+        { label: "timeline", value: 60, suffix: "fps" },
       ],
-      tags: ["video editing", "cars", "tech gadgets", "color grading", "sound design"],
+      tags: ["davinci resolve 20", "car edits", "fusion", "color grading", "velocity"],
       liveUrl: "https://www.tiktok.com/@lucids727",
       liveLabel: "@lucids727",
       mockupType: "tiktok",
       story: {
         overview:
-          "editing short-form videos around cars and everyday tech gadgets started as a creative outlet between engineering labs — a place to obsess over pacing, engine audio, and crisp transitions.",
+          "editing short-form car videos on tiktok is my creative reset outside of engineering labs — obsessing over beat timing, speed curves, and grade contrast in davinci resolve 20.",
         sections: [
           {
             label: "01 / concept",
-            heading: "cars, gadgets, and rhythm",
+            heading: "cars, rhythm, and pacing",
             paragraphs: [
-              "every clip starts with sound. whether it is a downshift, a mechanical keyboard switch, or a snare hit, locking visual cuts to micro-beats makes a 20-second vertical video feel effortless.",
-              "i shoot and cut with a restrained color palette — crisp highlights, clean contrast, and minimal on-screen typography so the subject stays front and center.",
+              "every edit starts with the track. whether it is a 787b rotary scream, a porsche gt3 rs pull, or a bass drop, locking cuts and velocity curves to micro-beats makes a 9:16 edit hit cleanly.",
+              "i cut and grade inside davinci resolve 20 — dialing in halation, crisp highlights, and clean motion blur so every frame feels intentional.",
             ],
           },
           {
             label: "02 / workflow",
-            heading: "from raw footage to 9:16 timeline",
+            heading: "cut, fusion, color, fairlight",
             paragraphs: [
-              "balancing speed ramping, motion blur, and lossless audio mixdowns ensures the edit still hits cleanly even after platform compression.",
+              "keeping everything inside one resolve 20 pipeline lets me move straight from spline speed-ramps to fusion camera shakes and audio stems without round-tripping.",
             ],
             bullets: [
-              "beat-mapped speed ramps synced to automotive motion",
-              "layered foley & ambient sound beds for tech unboxings",
-              "custom subtle LUTs tuned for daylight & night city shots",
+              "keyframed velocity & optical-flow speed ramps in resolve 20",
+              "custom fusion transitions, glow & subtle film halation",
+              "color-managed grades tuned for mobile oled playback",
             ],
           },
           {
             label: "03 / what's next",
-            heading: "keeping the feed sharp",
+            heading: "sharper timelines",
             paragraphs: [
-              "planning deeper desk-setup breakdowns, hardware teardown B-roll, and more local car meets around ho chi minh city.",
+              "experimenting with deeper 3d camera tracking in fusion and mixing irl car shoots with clean 60fps sim/game edits.",
             ],
           },
         ],
@@ -260,7 +280,7 @@ export const siteConfig = {
     { name: "ic design", category: "hardware architecture track", short: "IC", accent: "#9E3B59" },
     { name: "linux", category: "toolchain & shell", short: "LX", accent: "#3E3237" },
     { name: "git", category: "version control", short: "GT", accent: "#A33457" },
-    { name: "video editing", category: "motion, pacing & color", short: "VE", accent: "#B83E64" },
+    { name: "davinci resolve 20", category: "edits, color & fusion", short: "DR", accent: "#B83E64" },
     { name: "typescript", category: "web & tooling", short: "TS", accent: "#9E3B59" },
     { name: "next.js", category: "this portfolio", short: "NX", accent: "#1A1517" },
   ] satisfies StackItem[],

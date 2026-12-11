@@ -1,59 +1,67 @@
 "use client";
 
 import { useState } from "react";
-import { Film, Play, Terminal, BookOpen } from "lucide-react";
+import { ArrowUpRight, BookOpen, Terminal } from "lucide-react";
+import { siteConfig } from "@/config/site";
 
 export function WorkMockup({ type }: { type: "tiktok" | "coursework" | "teaching" }) {
   const [activeTab, setActiveTab] = useState(0);
 
   if (type === "tiktok") {
-    const clips = [
-      { title: "jdm night roller", tag: "cars · 60fps", duration: "0:18" },
-      { title: "custom 65% thock", tag: "gadgets · foley", duration: "0:24" },
-    ];
-    const clip = clips[activeTab] ?? clips[0];
+    const videos = siteConfig.tiktokPinnedVideos;
+    const current = videos[activeTab] ?? videos[0];
+
     return (
-      <div className="mx-auto w-full max-w-[260px] rounded-[28px] border border-[#E06C8E]/35 bg-[#1A1517] p-3 text-white shadow-lg">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <span className="font-mono-label text-[10px] text-[#F6C2D0]">@lucids727</span>
-          <span className="font-mono-label text-[10px] text-white/60">9:16 edit</span>
+      <div className="mx-auto w-full max-w-[290px] rounded-[30px] border border-[#E06C8E]/35 bg-[#1A1517] p-3 text-white shadow-lg">
+        <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-1">
+            {videos.map((v, idx) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setActiveTab(idx)}
+                aria-label={`watch pinned edit ${v.label}: ${v.title}`}
+                className={`font-mono-label cursor-pointer rounded-full px-2 py-0.5 text-[10px] transition ${
+                  activeTab === idx
+                    ? "bg-[#E06C8E] font-semibold text-white"
+                    : "bg-white/10 text-white/75 hover:bg-white/20"
+                }`}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+          <span className="font-mono-label text-[10px] text-[#F6C2D0]">
+            pinned · 9:16
+          </span>
         </div>
 
-        <div className="relative flex aspect-[9/12] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#2B1F24] via-[#4A2533] to-[#B83E64] p-3.5">
-          <div className="flex items-center justify-between">
-            <span className="font-mono-label rounded-full bg-black/40 px-2 py-0.5 text-[10px] text-[#F6C2D0]">
-              {clip.tag}
-            </span>
-            <Film className="h-3.5 w-3.5 text-white/80" />
-          </div>
+        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-black">
+          <iframe
+            key={current.id}
+            src={`https://www.tiktok.com/player/v1/${current.id}?music_info=1&description=0&rel=0`}
+            title={`TikTok edit: ${current.title}`}
+            loading="lazy"
+            allow="fullscreen; autoplay; encrypted-media"
+            allowFullScreen
+            className="h-full w-full border-0"
+          />
+        </div>
 
-          <div className="my-auto flex flex-col items-center text-center">
-            <button
-              type="button"
-              onClick={() => setActiveTab((p) => (p === 0 ? 1 : 0))}
-              aria-label="switch preview clip"
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#1A1517] shadow transition hover:scale-105"
-            >
-              <Play className="h-4 w-4 translate-x-[1px]" />
-            </button>
-            <p className="mt-2.5 text-xs font-medium">{clip.title}</p>
-            <p className="font-mono-label text-[10px] text-white/75">
-              click to switch reel · {clip.duration}
-            </p>
-          </div>
-
-          {/* Mini timeline bars */}
-          <div className="space-y-1">
-            <div className="flex gap-1">
-              <span className="h-1.5 flex-[2] rounded-full bg-[#F6C2D0]" />
-              <span className="h-1.5 flex-1 rounded-full bg-white/65" />
-              <span className="h-1.5 flex-[3] rounded-full bg-[#E06C8E]" />
-            </div>
-            <div className="flex gap-1">
-              <span className="h-1 flex-[3] rounded-full bg-white/35" />
-              <span className="h-1 flex-[2] rounded-full bg-[#F6C2D0]/70" />
-            </div>
-          </div>
+        <div className="mt-2.5 flex items-center justify-between gap-2 px-1">
+          <p className="font-mono-label truncate text-[10px] text-white/80">
+            {current.title}
+          </p>
+          <a
+            href={current.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`open ${current.title} on tiktok`}
+            className="font-mono-label inline-flex shrink-0 items-center gap-0.5 text-[10px] text-[#F6C2D0] hover:underline"
+          >
+            <span>tiktok</span>
+            <ArrowUpRight className="h-3 w-3" />
+          </a>
         </div>
       </div>
     );

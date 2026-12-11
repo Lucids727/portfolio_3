@@ -2,6 +2,7 @@
 
 import { ArrowUp } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { smoothScrollTo } from "@/lib/scroll";
 
 export function FooterSection() {
   return (
@@ -60,9 +61,13 @@ export function FooterSection() {
 
           <a
             href="#top"
-            className="font-mono-label mt-8 inline-flex items-center gap-2 rounded-full bg-[#1A1517] px-5 py-2.5 text-xs text-white transition hover:bg-[#B83E64]"
+            onClick={(e) => {
+              e.preventDefault();
+              smoothScrollTo(0, 950);
+            }}
+            className="font-mono-label group mt-8 inline-flex items-center gap-2 rounded-full bg-[#1A1517] px-5 py-2.5 text-xs text-white transition hover:-translate-y-0.5 hover:bg-[#B83E64]"
           >
-            <ArrowUp className="h-3.5 w-3.5" />
+            <ArrowUp className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5" />
             <span>back to the start</span>
           </a>
 
