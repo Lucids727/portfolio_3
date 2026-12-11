@@ -63,7 +63,7 @@ export function FooterSection() {
             href="#top"
             onClick={(e) => {
               e.preventDefault();
-              smoothScrollTo(0, 950);
+              smoothScrollTo(0, 1100);
             }}
             className="font-mono-label group mt-8 inline-flex items-center gap-2 rounded-full bg-[#1A1517] px-5 py-2.5 text-xs text-white transition hover:-translate-y-0.5 hover:bg-[#B83E64]"
           >

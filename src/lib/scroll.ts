@@ -1,35 +1,57 @@
-export function smoothScrollTo(targetY: number, duration = 850) {
+let activeRafId = 0;
+
+function stopActiveScroll() {
+  if (activeRafId) {
+    window.cancelAnimationFrame(activeRafId);
+    activeRafId = 0;
+  }
+}
+
+export function smoothScrollTo(targetY: number, duration = 900) {
   if (typeof window === "undefined") return;
 
-  const prefersReduced =
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  stopActiveScroll();
 
-  if (prefersReduced) {
-    window.scrollTo(0, targetY);
-    return;
-  }
+  const html = document.documentElement;
+  const prevBehavior = html.style.scrollBehavior;
+  html.style.scrollBehavior = "auto";
 
   const startY = window.scrollY;
   const delta = targetY - startY;
-  if (Math.abs(delta) < 2) return;
+  if (Math.abs(delta) < 2) {
+    html.style.scrollBehavior = prevBehavior;
+    return;
+  }
 
   const startTime = performance.now();
   const easeInOutCubic = (t: number) =>
     t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+  const cleanup = () => {
+    stopActiveScroll();
+    html.style.scrollBehavior = prevBehavior;
+    window.removeEventListener("wheel", cleanup);
+    window.removeEventListener("touchstart", cleanup);
+  };
+
+  window.addEventListener("wheel", cleanup, { passive: true, once: true });
+  window.addEventListener("touchstart", cleanup, { passive: true, once: true });
 
   const step = (now: number) => {
     const elapsed = now - startTime;
     const progress = Math.min(1, elapsed / duration);
     window.scrollTo(0, startY + delta * easeInOutCubic(progress));
     if (progress < 1) {
-      window.requestAnimationFrame(step);
+      activeRafId = window.requestAnimationFrame(step);
+    } else {
+      cleanup();
     }
   };
 
-  window.requestAnimationFrame(step);
+  activeRafId = window.requestAnimationFrame(step);
 }
 
-export function smoothScrollToId(id: string, duration = 850) {
+export function smoothScrollToId(id: string, duration = 900) {
   if (typeof document === "undefined") return;
   const el = document.getElementById(id);
   const targetY = el
