@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isAdminConfigured, isAdminRequest } from "@/lib/adminAuth";
 import { checkMessageClean } from "@/lib/moderation";
 import {
   addGuestbookEntry,
   checkRateLimit,
   deleteGuestbookEntry,
+  hasRedisStorage,
+  listAllGuestbookEntries,
   listGuestbookEntries,
 } from "@/lib/store";
 
@@ -15,7 +18,24 @@ function getClientIp(req: NextRequest): string {
   return req.headers.get("x-real-ip") || "127.0.0.1";
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (req.nextUrl.searchParams.get("scope") === "admin") {
+    if (!isAdminConfigured()) {
+      return NextResponse.json(
+        { error: "admin moderation secret is not configured." },
+        { status: 503 }
+      );
+    }
+    if (!isAdminRequest(req)) {
+      return NextResponse.json({ error: "unauthorized." }, { status: 401 });
+    }
+    const entries = await listAllGuestbookEntries();
+    return NextResponse.json({
+      entries,
+      storage: hasRedisStorage() ? "redis" : "memory",
+    });
+  }
+
   const entries = await listGuestbookEntries();
   return NextResponse.json({ entries });
 }
@@ -82,17 +102,14 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const secret = process.env.GUESTBOOK_ADMIN_SECRET;
-  if (!secret) {
+  if (!isAdminConfigured()) {
     return NextResponse.json(
       { error: "admin moderation secret is not configured." },
       { status: 503 }
     );
   }
 
-  const authHeader = req.headers.get("authorization") || "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-  if (!token || token !== secret) {
+  if (!isAdminRequest(req)) {
     return NextResponse.json({ error: "unauthorized." }, { status: 401 });
   }
 

@@ -38,6 +38,10 @@ const REDIS_TOKEN =
   process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 const HAS_REDIS = Boolean(REDIS_URL && REDIS_TOKEN);
 
+export function hasRedisStorage(): boolean {
+  return HAS_REDIS;
+}
+
 // In-memory fallback stores (persists within a warm Node process)
 const globalStore = globalThis as unknown as {
   __lucids_guestbook?: GuestbookEntry[];
@@ -214,23 +218,37 @@ export async function getVisitorSnapshot(): Promise<VisitorSnapshot> {
   };
 }
 
+function parseStoredEntries(raw: unknown): GuestbookEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => {
+      try {
+        return JSON.parse(String(item)) as GuestbookEntry;
+      } catch {
+        return null;
+      }
+    })
+    .filter((x): x is GuestbookEntry => x !== null);
+}
+
 export async function listGuestbookEntries(): Promise<GuestbookEntry[]> {
   if (HAS_REDIS) {
     const raw = await redisCommand<string[]>(["LRANGE", "lucids:guestbook:entries", 0, 29]);
     if (Array.isArray(raw)) {
-      const parsed = raw
-        .map((item) => {
-          try {
-            return JSON.parse(item) as GuestbookEntry;
-          } catch {
-            return null;
-          }
-        })
-        .filter((x): x is GuestbookEntry => x !== null);
+      const parsed = parseStoredEntries(raw);
       return parsed.length > 0 ? parsed : DEFAULT_GUESTBOOK;
     }
   }
   return [...getMemoryGuestbook()].slice(0, 30);
+}
+
+/** Returns up to 100 stored entries without seed fallback, for admin moderation. */
+export async function listAllGuestbookEntries(): Promise<GuestbookEntry[]> {
+  if (HAS_REDIS) {
+    const raw = await redisCommand<string[]>(["LRANGE", "lucids:guestbook:entries", 0, 99]);
+    return parseStoredEntries(raw);
+  }
+  return [...getMemoryGuestbook()].slice(0, 100);
 }
 
 export async function addGuestbookEntry(entry: GuestbookEntry): Promise<void> {
