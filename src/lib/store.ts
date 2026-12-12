@@ -31,8 +31,11 @@ export interface StoredTopTrack {
   plays: number;
 }
 
-const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, "");
-const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+const REDIS_URL = (
+  process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
+)?.replace(/\/$/, "");
+const REDIS_TOKEN =
+  process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 const HAS_REDIS = Boolean(REDIS_URL && REDIS_TOKEN);
 
 // In-memory fallback stores (persists within a warm Node process)

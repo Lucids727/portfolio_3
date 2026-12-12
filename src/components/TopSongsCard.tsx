@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Flame } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { isValidMusicTrack } from "@/lib/musicFilter";
 import type { StoredTopTrack } from "@/lib/store";
 
-function readLocalTopToday(): StoredTopTrack[] {
+function getHcmDateKey(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date());
+}
+
+function readLocalTopToday(dateKey: string): StoredTopTrack[] {
   try {
-    const todayKey =
-      "lucids_ytm_top_" +
-      new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
-        new Date()
-      );
-    const raw = localStorage.getItem(todayKey);
+    const raw = localStorage.getItem("lucids_ytm_top_" + dateKey);
     if (!raw) return [];
     const map = JSON.parse(raw) as Record<string, StoredTopTrack>;
     return Object.values(map)
@@ -38,13 +39,16 @@ export function TopSongsCard() {
   const [serverTop, setServerTop] = useState<StoredTopTrack[]>([]);
   const [localTop, setLocalTop] = useState<StoredTopTrack[]>([]);
   const [isLive, setIsLive] = useState(false);
+  const activeDateRef = useRef<string>(getHcmDateKey());
 
   useEffect(() => {
     let active = true;
 
     const load = () => {
-      setLocalTop(readLocalTopToday());
-      fetch("/api/recent-tracks")
+      const todayKey = getHcmDateKey();
+      activeDateRef.current = todayKey;
+      setLocalTop(readLocalTopToday(todayKey));
+      fetch("/api/recent-tracks", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((data: { live?: boolean; topToday?: StoredTopTrack[] } | null) => {
           if (!active || !data) return;
@@ -60,9 +64,22 @@ export function TopSongsCard() {
 
     load();
     window.addEventListener("lucids-ytm-updated", load);
+
+    // Check every 30s if midnight (12:00 AM UTC+7) has passed to reset Top 3 cleanly
+    const midnightWatcher = window.setInterval(() => {
+      const currentKey = getHcmDateKey();
+      if (currentKey !== activeDateRef.current) {
+        activeDateRef.current = currentKey;
+        setLocalTop([]);
+        setServerTop([]);
+        load();
+      }
+    }, 30_000);
+
     return () => {
       active = false;
       window.removeEventListener("lucids-ytm-updated", load);
+      window.clearInterval(midnightWatcher);
     };
   }, []);
 
@@ -91,13 +108,13 @@ export function TopSongsCard() {
 
   return (
     <div className="shoji-card min-h-[210px] rounded-3xl p-5 sm:p-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-mono-label inline-flex items-center gap-2 text-[11px] tracking-[0.14em] text-[#5C4F54] uppercase">
           <Flame className="h-3.5 w-3.5 text-[#B83E64]" />
           <span>youtube music · top 3 today</span>
         </span>
         <span className="font-mono-label rounded-full border border-[#E06C8E]/25 bg-[#FDEFF3] px-2.5 py-0.5 text-[10px] text-[#B83E64]">
-          {isLive || localTop.length > 0 ? "today's rotation" : "on repeat"}
+          {isLive || localTop.length > 0 ? "resets 12am utc+7" : "on repeat"}
         </span>
       </div>
 

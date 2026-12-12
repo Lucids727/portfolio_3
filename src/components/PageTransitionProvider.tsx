@@ -26,6 +26,7 @@ const TransitionCtx = createContext<TransitionContextValue>({
 
 const RETURN_Y_KEY = "lucids_return_y";
 const RETURN_ID_KEY = "lucids_return_id";
+const RETURN_OFFSET_KEY = "lucids_return_offset";
 
 export function PageTransitionProvider({
   children,
@@ -72,14 +73,20 @@ export function PageTransitionProvider({
     if (dir === "back" && pathname === "/") {
       let targetY = 0;
       let returnId = "";
+      let returnOffset: number | null = null;
       try {
         const rawY = sessionStorage.getItem(RETURN_Y_KEY);
+        const rawOffset = sessionStorage.getItem(RETURN_OFFSET_KEY);
         returnId = sessionStorage.getItem(RETURN_ID_KEY) || "";
         if (rawY !== null) {
           targetY = Math.max(0, Number(rawY) || 0);
         }
+        if (rawOffset !== null && Number.isFinite(Number(rawOffset))) {
+          returnOffset = Number(rawOffset);
+        }
         sessionStorage.removeItem(RETURN_Y_KEY);
         sessionStorage.removeItem(RETURN_ID_KEY);
+        sessionStorage.removeItem(RETURN_OFFSET_KEY);
       } catch {
         // ignore
       }
@@ -92,11 +99,13 @@ export function PageTransitionProvider({
 
         const waitUntilSeated = () => {
           const anchor = returnId ? document.getElementById(returnId) : null;
-          const computedY = anchor
-            ? Math.max(0, Math.round(anchor.getBoundingClientRect().top + window.scrollY - 96))
-            : targetY;
+          let desiredY = targetY;
 
-          const desiredY = anchor ? computedY : targetY;
+          if (anchor && returnOffset !== null) {
+            const anchorTop = anchor.getBoundingClientRect().top + window.scrollY;
+            desiredY = Math.max(0, Math.round(anchorTop + returnOffset));
+          }
+
           const maxScroll = Math.max(0, html.scrollHeight - window.innerHeight);
           const clampedTarget = Math.min(desiredY, maxScroll);
           window.scrollTo(0, clampedTarget);
@@ -139,9 +148,18 @@ export function PageTransitionProvider({
 
       if (direction === "forward" && pathname === "/") {
         try {
-          sessionStorage.setItem(RETURN_Y_KEY, String(Math.round(window.scrollY)));
+          const scrollY = Math.round(window.scrollY);
+          sessionStorage.setItem(RETURN_Y_KEY, String(scrollY));
           if (returnId) {
             sessionStorage.setItem(RETURN_ID_KEY, returnId);
+            const anchor = document.getElementById(returnId);
+            if (anchor) {
+              const anchorTop = anchor.getBoundingClientRect().top + scrollY;
+              sessionStorage.setItem(
+                RETURN_OFFSET_KEY,
+                String(Math.round(scrollY - anchorTop))
+              );
+            }
           }
         } catch {
           // ignore

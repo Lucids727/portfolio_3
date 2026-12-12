@@ -45,6 +45,12 @@ interface RecentTracksPayload {
 
 const LOCAL_HISTORY_KEY = "lucids_ytm_history";
 
+function getHcmDateKey(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date());
+}
+
 function resolveActivityImage(act?: LanyardActivity): string | null {
   const raw = act?.assets?.large_image;
   if (!raw) return null;
@@ -80,11 +86,22 @@ export function DiscordCard({
       if (raw) {
         const parsed = JSON.parse(raw) as RecentTrackItem[];
         if (Array.isArray(parsed)) {
-          const cleaned = parsed.filter((t) => isValidMusicTrack(t.title, t.artist));
+          const cleaned = parsed.filter((t) =>
+            isValidMusicTrack(t.title, t.artist)
+          );
           setLocalHistory(cleaned);
           if (cleaned.length !== parsed.length) {
             localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(cleaned));
           }
+        }
+      }
+
+      // Prune stale daily top-song keys from previous days (UTC+7)
+      const activeTopKey = "lucids_ytm_top_" + getHcmDateKey();
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith("lucids_ytm_top_") && key !== activeTopKey) {
+          localStorage.removeItem(key);
         }
       }
     } catch {
@@ -96,6 +113,8 @@ export function DiscordCard({
     const uid = siteConfig.discord.userId;
     let ws: WebSocket | null = null;
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectDelay = 3000;
     let closed = false;
 
     const applyState = (payload: LanyardData) => {
@@ -103,55 +122,110 @@ export function DiscordCard({
       onStatusChange?.(payload.discord_status || "offline");
     };
 
-    fetch(`https://api.lanyard.rest/v1/users/${uid}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (!closed && json?.success && json.data) {
-          applyState(json.data as LanyardData);
-        }
-      })
-      .catch(() => {});
-
-    fetch("/api/recent-tracks")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json: RecentTracksPayload | null) => {
-        if (!closed && json) setTracks(json);
-      })
-      .catch(() => {});
-
-    try {
-      ws = new WebSocket("wss://api.lanyard.rest/socket");
-      ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data as string) as {
-            op: number;
-            t?: string;
-            d?: { heartbeat_interval?: number } & LanyardData;
-          };
-
-          if (msg.op === 1 && msg.d?.heartbeat_interval) {
-            ws?.send(JSON.stringify({ op: 2, d: { subscribe_to_id: uid } }));
-            heartbeatTimer = setInterval(() => {
-              if (ws?.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({ op: 3 }));
-              }
-            }, msg.d.heartbeat_interval);
+    const fetchLanyardSnapshot = () => {
+      fetch(`https://api.lanyard.rest/v1/users/${uid}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (!closed && json?.success && json.data) {
+            applyState(json.data as LanyardData);
           }
+        })
+        .catch(() => {});
+    };
 
-          if (msg.op === 0 && (msg.t === "INIT_STATE" || msg.t === "PRESENCE_UPDATE") && msg.d) {
-            applyState(msg.d);
+    const fetchRecent = () => {
+      fetch("/api/recent-tracks", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json: RecentTracksPayload | null) => {
+          if (!closed && json) setTracks(json);
+        })
+        .catch(() => {});
+    };
+
+    const connectWs = () => {
+      if (closed) return;
+      try {
+        ws = new WebSocket("wss://api.lanyard.rest/socket");
+        ws.onopen = () => {
+          reconnectDelay = 3000;
+        };
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data as string) as {
+              op: number;
+              t?: string;
+              d?: { heartbeat_interval?: number } & LanyardData;
+            };
+
+            if (msg.op === 1 && msg.d?.heartbeat_interval) {
+              ws?.send(JSON.stringify({ op: 2, d: { subscribe_to_id: uid } }));
+              if (heartbeatTimer) clearInterval(heartbeatTimer);
+              heartbeatTimer = setInterval(() => {
+                if (ws?.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({ op: 3 }));
+                }
+              }, msg.d.heartbeat_interval);
+            }
+
+            if (
+              msg.op === 0 &&
+              (msg.t === "INIT_STATE" || msg.t === "PRESENCE_UPDATE") &&
+              msg.d
+            ) {
+              applyState(msg.d);
+            }
+          } catch {
+            // ignore malformed frames
           }
-        } catch {
-          // ignore malformed frames
+        };
+        ws.onclose = () => {
+          if (heartbeatTimer) {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+          }
+          if (!closed) {
+            reconnectTimer = setTimeout(() => {
+              reconnectDelay = Math.min(15_000, reconnectDelay * 1.5);
+              connectWs();
+            }, reconnectDelay);
+          }
+        };
+        ws.onerror = () => {
+          ws?.close();
+        };
+      } catch {
+        // ignore websocket errors
+      }
+    };
+
+    fetchLanyardSnapshot();
+    fetchRecent();
+    connectWs();
+
+    // Safety poll every 20s & immediate sync on tab focus so presence never dozes off
+    const pollTimer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchLanyardSnapshot();
+      fetchRecent();
+    }, 20_000);
+
+    const onVisibility = () => {
+      if (!document.hidden) {
+        fetchLanyardSnapshot();
+        fetchRecent();
+        if (!ws || ws.readyState === WebSocket.CLOSED) {
+          connectWs();
         }
-      };
-    } catch {
-      // ignore websocket errors
-    }
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       closed = true;
       if (heartbeatTimer) clearInterval(heartbeatTimer);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      clearInterval(pollTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
       ws?.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -178,7 +252,8 @@ export function DiscordCard({
           cover: data.spotify.album_art_url || undefined,
           via: "listening live",
         }
-      : tracks?.nowPlaying && isValidMusicTrack(tracks.nowPlaying.title, tracks.nowPlaying.artist)
+      : tracks?.nowPlaying &&
+        isValidMusicTrack(tracks.nowPlaying.title, tracks.nowPlaying.artist)
       ? {
           title: tracks.nowPlaying.title,
           artist: tracks.nowPlaying.artist,
@@ -214,13 +289,9 @@ export function DiscordCard({
       return next;
     });
 
-    // Also track today's play counts locally for TopSongsCard
+    // Track today's play counts locally for TopSongsCard (UTC+7 date key)
     try {
-      const todayKey =
-        "lucids_ytm_top_" +
-        new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
-          new Date()
-        );
+      const todayKey = "lucids_ytm_top_" + getHcmDateKey();
       const rawTop = localStorage.getItem(todayKey);
       const topMap = (rawTop ? JSON.parse(rawTop) : {}) as Record<
         string,
@@ -282,19 +353,18 @@ export function DiscordCard({
     (a) => a.type !== 2 && a.type !== 4 && !/youtube\s*music/i.test(a.name)
   );
 
-  // Merge server recorded tracks + browser localStorage history, excluding currently playing track & non-song statuses
+  // Merge server recorded tracks + browser localStorage history
   const mergedMap = new Map<string, RecentTrackItem>();
-  for (const item of [...localHistory, ...(tracks?.recent ?? []), ...siteConfig.recentTracksFallback]) {
+  for (const item of [
+    ...localHistory,
+    ...(tracks?.recent ?? []),
+    ...siteConfig.recentTracksFallback,
+  ]) {
     if (!isValidMusicTrack(item.title, item.artist)) continue;
     const key = `${item.title}::${item.artist}`.toLowerCase();
     if (!mergedMap.has(key)) mergedMap.set(key, item);
   }
-  const currentSig = liveTrack
-    ? `${liveTrack.title}::${liveTrack.artist}`.toLowerCase()
-    : "";
-  const recentList = Array.from(mergedMap.values()).filter(
-    (item) => `${item.title}::${item.artist}`.toLowerCase() !== currentSig
-  );
+  const allValid = Array.from(mergedMap.values());
 
   const featuredTrack = liveTrack
     ? {
@@ -303,11 +373,18 @@ export function DiscordCard({
         isLive: true,
       }
     : {
-        ...(recentList[0] ?? siteConfig.recentTracksFallback[0]),
-        cover: recentList[0]?.cover || siteConfig.music.cover,
+        ...(allValid[0] ?? siteConfig.recentTracksFallback[0]),
+        cover: allValid[0]?.cover || siteConfig.music.cover,
         isLive: false,
-        via: tracks?.live ? "last listened to · youtube music" : "on rotation · youtube music",
+        via: tracks?.live
+          ? "last listened to · youtube music"
+          : "on rotation · youtube music",
       };
+
+  const featuredSig = `${featuredTrack.title}::${featuredTrack.artist}`.toLowerCase();
+  const recentList = allValid.filter(
+    (item) => `${item.title}::${item.artist}`.toLowerCase() !== featuredSig
+  );
 
   return (
     <div className="shoji-card min-h-[300px] rounded-3xl p-5 sm:p-6">
@@ -333,7 +410,10 @@ export function DiscordCard({
                 src={featuredTrack.cover}
                 alt={featuredTrack.title}
                 onError={(e) => {
-                  if (e.currentTarget.src !== window.location.origin + siteConfig.music.cover) {
+                  if (
+                    e.currentTarget.src !==
+                    window.location.origin + siteConfig.music.cover
+                  ) {
                     e.currentTarget.src = siteConfig.music.cover;
                   }
                 }}
@@ -418,7 +498,10 @@ export function DiscordCard({
                       src={item.cover || siteConfig.music.cover}
                       alt=""
                       onError={(e) => {
-                        if (e.currentTarget.src !== window.location.origin + siteConfig.music.cover) {
+                        if (
+                          e.currentTarget.src !==
+                          window.location.origin + siteConfig.music.cover
+                        ) {
                           e.currentTarget.src = siteConfig.music.cover;
                         }
                       }}
