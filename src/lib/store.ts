@@ -44,8 +44,13 @@ const globalStore = globalThis as unknown as {
   __lucids_visitors?: Map<string, number>;
   __lucids_countries?: { date: string; counts: Map<string, number> };
   __lucids_ratelimit?: Map<string, number[]>;
-  __lucids_recent_tracks?: StoredRecentTrack[];
-  __lucids_top_tracks?: { date: string; map: Map<string, StoredTopTrack> };
+  __lucids_ytm_v1?: {
+    date: string;
+    lastSig: string;
+    lastAtMs: number;
+    recent: StoredRecentTrack[];
+    top: StoredTopTrack[];
+  };
 };
 
 const DEFAULT_GUESTBOOK: GuestbookEntry[] = [
@@ -286,121 +291,152 @@ export async function checkRateLimit(ip: string, limit = 3, windowMs = 10 * 60_0
   return true;
 }
 
-export async function listRecentTracks(): Promise<StoredRecentTrack[]> {
-  if (HAS_REDIS) {
-    const raw = await redisCommand<string[]>(["LRANGE", "lucids:ytm:recent", 0, 9]);
-    if (Array.isArray(raw)) {
-      return raw
-        .map((s) => {
-          try {
-            return JSON.parse(s) as StoredRecentTrack;
-          } catch {
-            return null;
-          }
-        })
-        .filter((x): x is StoredRecentTrack => x !== null);
-    }
-  }
-  return [...(globalStore.__lucids_recent_tracks ?? [])];
+export interface YtmCompactState {
+  date: string;
+  lastSig: string;
+  lastAtMs: number;
+  recent: StoredRecentTrack[];
+  top: StoredTopTrack[];
 }
 
-export async function recordRecentTrack(track: {
+const YTM_KEY = "lucids:ytm:v1";
+
+function normalizeYtmState(state: YtmCompactState | null, today: string): YtmCompactState {
+  if (!state) {
+    return { date: today, lastSig: "", lastAtMs: 0, recent: [], top: [] };
+  }
+  if (state.date !== today) {
+    // Midnight UTC+7 rollover: clear today's Top 3 counts in place, keep recent list
+    return {
+      date: today,
+      lastSig: state.lastSig || "",
+      lastAtMs: state.lastAtMs || 0,
+      recent: Array.isArray(state.recent) ? state.recent.slice(0, 5) : [],
+      top: [],
+    };
+  }
+  return {
+    date: today,
+    lastSig: state.lastSig || "",
+    lastAtMs: state.lastAtMs || 0,
+    recent: Array.isArray(state.recent) ? state.recent.slice(0, 5) : [],
+    top: Array.isArray(state.top) ? state.top.slice(0, 12) : [],
+  };
+}
+
+export async function getYtmState(): Promise<{
+  recent: StoredRecentTrack[];
+  topToday: StoredTopTrack[];
+}> {
+  const today = getTodayKey();
+  let state: YtmCompactState | null = null;
+
+  if (HAS_REDIS) {
+    const raw = await redisCommand<string>(["GET", YTM_KEY]);
+    if (raw) {
+      try {
+        state = JSON.parse(raw) as YtmCompactState;
+      } catch {
+        state = null;
+      }
+    }
+  } else {
+    state = globalStore.__lucids_ytm_v1 ?? null;
+  }
+
+  const normalized = normalizeYtmState(state, today);
+  return {
+    recent: normalized.recent,
+    topToday: [...normalized.top].sort((a, b) => b.plays - a.plays).slice(0, 3),
+  };
+}
+
+export async function recordYtmTrack(track: {
   title: string;
   artist: string;
   cover?: string;
-}): Promise<StoredRecentTrack[]> {
-  const title = track.title.trim().slice(0, 120);
-  const artist = track.artist.trim().slice(0, 120);
-  if (!title) return listRecentTracks();
+}): Promise<{
+  recent: StoredRecentTrack[];
+  topToday: StoredTopTrack[];
+  changed: boolean;
+}> {
+  const title = track.title.trim().slice(0, 100);
+  const artist = track.artist.trim().slice(0, 100) || "unknown";
+  if (!title) return { ...(await getYtmState()), changed: false };
 
-  const existing = await listRecentTracks();
-  const top = existing[0];
-  if (
-    top &&
-    top.title.toLowerCase() === title.toLowerCase() &&
-    top.artist.toLowerCase() === artist.toLowerCase()
-  ) {
-    return existing;
-  }
-
-  const next: StoredRecentTrack = {
-    title,
-    artist: artist || "unknown",
-    cover: track.cover,
-    playedAtMs: Date.now(),
-  };
-
-  // Increment today's play count for Top 3 Songs of the Day
   const today = getTodayKey();
-  const trackKey = `${title.toLowerCase()}::${(artist || "unknown").toLowerCase()}`;
+  const sig = `${title.toLowerCase()}::${artist.toLowerCase()}`;
+  const now = Date.now();
 
+  let rawState: YtmCompactState | null = null;
   if (HAS_REDIS) {
-    await redisCommand(["LPUSH", "lucids:ytm:recent", JSON.stringify(next)]);
-    await redisCommand(["LTRIM", "lucids:ytm:recent", 0, 9]);
-    const topKey = `lucids:ytm:top:${today}`;
-    const existingRaw = await redisCommand<string>(["HGET", topKey, trackKey]);
-    let prevPlays = 0;
-    if (existingRaw) {
+    const raw = await redisCommand<string>(["GET", YTM_KEY]);
+    if (raw) {
       try {
-        prevPlays = (JSON.parse(existingRaw) as StoredTopTrack).plays || 0;
+        rawState = JSON.parse(raw) as YtmCompactState;
       } catch {
-        prevPlays = 0;
+        rawState = null;
       }
     }
-    const topPayload: StoredTopTrack = {
-      title,
-      artist: artist || "unknown",
-      cover: track.cover,
-      plays: prevPlays + 1,
-    };
-    await redisCommand(["HSET", topKey, trackKey, JSON.stringify(topPayload)]);
-    await redisCommand(["EXPIRE", topKey, 60 * 60 * 36]);
-    return listRecentTracks();
+  } else {
+    rawState = globalStore.__lucids_ytm_v1 ?? null;
   }
 
-  if (!globalStore.__lucids_top_tracks || globalStore.__lucids_top_tracks.date !== today) {
-    globalStore.__lucids_top_tracks = { date: today, map: new Map() };
+  const state = normalizeYtmState(rawState, today);
+
+  // Deduplicate if the same track is currently active (prevents double-counting across tabs/incognito)
+  if (state.lastSig === sig && rawState?.date === today) {
+    return {
+      recent: state.recent,
+      topToday: [...state.top].sort((a, b) => b.plays - a.plays).slice(0, 3),
+      changed: false,
+    };
   }
-  const prevTop = globalStore.__lucids_top_tracks.map.get(trackKey);
-  globalStore.__lucids_top_tracks.map.set(trackKey, {
+
+  const cleanCover =
+    track.cover && track.cover.length <= 240 ? track.cover : undefined;
+
+  const nextRecent: StoredRecentTrack[] = [
+    { title, artist, cover: cleanCover, playedAtMs: now },
+    ...state.recent.filter(
+      (t) => `${t.title.toLowerCase()}::${t.artist.toLowerCase()}` !== sig
+    ),
+  ].slice(0, 5);
+
+  const topMap = new Map<string, StoredTopTrack>();
+  for (const item of state.top) {
+    topMap.set(`${item.title.toLowerCase()}::${item.artist.toLowerCase()}`, item);
+  }
+  const prevTop = topMap.get(sig);
+  topMap.set(sig, {
     title,
-    artist: artist || "unknown",
-    cover: track.cover || prevTop?.cover,
+    artist,
+    cover: cleanCover || prevTop?.cover,
     plays: (prevTop?.plays ?? 0) + 1,
   });
 
-  const filtered = existing.filter(
-    (t) =>
-      !(
-        t.title.toLowerCase() === title.toLowerCase() &&
-        t.artist.toLowerCase() === artist.toLowerCase()
-      )
-  );
-  const updated = [next, ...filtered].slice(0, 10);
-  globalStore.__lucids_recent_tracks = updated;
-  return updated;
-}
-
-export async function listTopTracksToday(): Promise<StoredTopTrack[]> {
-  const today = getTodayKey();
-  if (HAS_REDIS) {
-    const rawHash = (await redisCommand<string[]>(["HGETALL", `lucids:ytm:top:${today}`])) ?? [];
-    const items: StoredTopTrack[] = [];
-    for (let i = 1; i < rawHash.length; i += 2) {
-      try {
-        const parsed = JSON.parse(rawHash[i]) as StoredTopTrack;
-        if (parsed?.title) items.push(parsed);
-      } catch {
-        // ignore
-      }
-    }
-    return items.sort((a, b) => b.plays - a.plays).slice(0, 3);
-  }
-
-  if (!globalStore.__lucids_top_tracks || globalStore.__lucids_top_tracks.date !== today) {
-    return [];
-  }
-  return Array.from(globalStore.__lucids_top_tracks.map.values())
+  // Cap stored daily top candidates at 12 (~1.2 KB total JSON payload)
+  const nextTop = Array.from(topMap.values())
     .sort((a, b) => b.plays - a.plays)
-    .slice(0, 3);
+    .slice(0, 12);
+
+  const updated: YtmCompactState = {
+    date: today,
+    lastSig: sig,
+    lastAtMs: now,
+    recent: nextRecent,
+    top: nextTop,
+  };
+
+  if (HAS_REDIS) {
+    await redisCommand(["SET", YTM_KEY, JSON.stringify(updated)]);
+  } else {
+    globalStore.__lucids_ytm_v1 = updated;
+  }
+
+  return {
+    recent: nextRecent,
+    topToday: nextTop.slice(0, 3),
+    changed: true,
+  };
 }

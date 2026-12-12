@@ -12,20 +12,6 @@ function getHcmDateKey(): string {
   }).format(new Date());
 }
 
-function readLocalTopToday(dateKey: string): StoredTopTrack[] {
-  try {
-    const raw = localStorage.getItem("lucids_ytm_top_" + dateKey);
-    if (!raw) return [];
-    const map = JSON.parse(raw) as Record<string, StoredTopTrack>;
-    return Object.values(map)
-      .filter((t) => isValidMusicTrack(t.title, t.artist))
-      .sort((a, b) => b.plays - a.plays)
-      .slice(0, 3);
-  } catch {
-    return [];
-  }
-}
-
 const FALLBACK_TOP: StoredTopTrack[] = siteConfig.recentTracksFallback.map(
   (t, idx) => ({
     title: t.title,
@@ -36,74 +22,53 @@ const FALLBACK_TOP: StoredTopTrack[] = siteConfig.recentTracksFallback.map(
 );
 
 export function TopSongsCard() {
-  const [serverTop, setServerTop] = useState<StoredTopTrack[]>([]);
-  const [localTop, setLocalTop] = useState<StoredTopTrack[]>([]);
+  const [topTracks, setTopTracks] = useState<StoredTopTrack[]>([]);
   const [isLive, setIsLive] = useState(false);
   const activeDateRef = useRef<string>(getHcmDateKey());
 
   useEffect(() => {
-    let active = true;
-
-    const load = () => {
-      const todayKey = getHcmDateKey();
-      activeDateRef.current = todayKey;
-      setLocalTop(readLocalTopToday(todayKey));
-      fetch("/api/recent-tracks", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data: { live?: boolean; topToday?: StoredTopTrack[] } | null) => {
-          if (!active || !data) return;
-          if (Array.isArray(data.topToday)) {
-            setServerTop(
-              data.topToday.filter((t) => isValidMusicTrack(t.title, t.artist))
-            );
-          }
-          setIsLive(Boolean(data.live));
-        })
-        .catch(() => {});
+    const onYtmUpdated = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ topToday?: StoredTopTrack[]; live?: boolean }>
+      ).detail;
+      if (detail?.topToday && Array.isArray(detail.topToday)) {
+        setTopTracks(
+          detail.topToday.filter((t) => isValidMusicTrack(t.title, t.artist))
+        );
+        setIsLive(Boolean(detail.live));
+      }
     };
 
-    load();
-    window.addEventListener("lucids-ytm-updated", load);
+    window.addEventListener("lucids-ytm-updated", onYtmUpdated);
 
-    // Check every 30s if midnight (12:00 AM UTC+7) has passed to reset Top 3 cleanly
+    // Watch midnight UTC+7 rollover (12:00 AM Ho Chi Minh City)
     const midnightWatcher = window.setInterval(() => {
       const currentKey = getHcmDateKey();
       if (currentKey !== activeDateRef.current) {
         activeDateRef.current = currentKey;
-        setLocalTop([]);
-        setServerTop([]);
-        load();
+        setTopTracks([]);
+        fetch("/api/recent-tracks", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data: { live?: boolean; topToday?: StoredTopTrack[] } | null) => {
+            if (!data) return;
+            if (Array.isArray(data.topToday)) {
+              setTopTracks(
+                data.topToday.filter((t) => isValidMusicTrack(t.title, t.artist))
+              );
+            }
+            setIsLive(Boolean(data.live));
+          })
+          .catch(() => {});
       }
     }, 30_000);
 
     return () => {
-      active = false;
-      window.removeEventListener("lucids-ytm-updated", load);
+      window.removeEventListener("lucids-ytm-updated", onYtmUpdated);
       window.clearInterval(midnightWatcher);
     };
   }, []);
 
-  // Merge local + server top songs, picking max plays per track
-  const mergedMap = new Map<string, StoredTopTrack>();
-  for (const item of [...localTop, ...serverTop]) {
-    const k = `${item.title.toLowerCase()}::${item.artist.toLowerCase()}`;
-    const prev = mergedMap.get(k);
-    if (!prev || item.plays > prev.plays) {
-      mergedMap.set(k, {
-        ...item,
-        cover: item.cover || prev?.cover,
-      });
-    }
-  }
-
-  let topList = Array.from(mergedMap.values())
-    .sort((a, b) => b.plays - a.plays)
-    .slice(0, 3);
-
-  if (topList.length === 0) {
-    topList = FALLBACK_TOP;
-  }
-
+  const topList = topTracks.length > 0 ? topTracks.slice(0, 3) : FALLBACK_TOP;
   const maxPlays = Math.max(1, topList[0]?.plays ?? 1);
 
   return (
@@ -114,7 +79,7 @@ export function TopSongsCard() {
           <span>youtube music · top 3 today</span>
         </span>
         <span className="font-mono-label rounded-full border border-[#E06C8E]/25 bg-[#FDEFF3] px-2.5 py-0.5 text-[10px] text-[#B83E64]">
-          {isLive || localTop.length > 0 ? "resets 12am utc+7" : "on repeat"}
+          {isLive ? "resets 12am utc+7" : "on repeat"}
         </span>
       </div>
 

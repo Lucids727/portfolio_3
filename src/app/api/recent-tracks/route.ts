@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { siteConfig } from "@/config/site";
 import { isValidMusicTrack } from "@/lib/musicFilter";
 import {
-  listRecentTracks,
-  listTopTracksToday,
-  recordRecentTrack,
+  getYtmState,
+  recordYtmTrack,
+  type StoredRecentTrack,
   type StoredTopTrack,
 } from "@/lib/store";
 
@@ -25,6 +25,18 @@ function formatAgo(tsSec: number): string {
   const diffH = Math.floor(diffMin / 60);
   if (diffH < 24) return `${diffH}h ago`;
   return `${Math.floor(diffH / 24)}d ago`;
+}
+
+function mapRecent(items: StoredRecentTrack[]): RecentTrackItem[] {
+  return items
+    .filter((s) => isValidMusicTrack(s.title, s.artist))
+    .map((s) => ({
+      title: s.title,
+      artist: s.artist,
+      cover: s.cover,
+      playedAt: formatAgo(Math.floor(s.playedAtMs / 1000)),
+      playedAtMs: s.playedAtMs,
+    }));
 }
 
 function deriveTopFromRecent(items: RecentTrackItem[]): StoredTopTrack[] {
@@ -180,26 +192,17 @@ export async function GET() {
     }
   }
 
-  // 3. Recorded tracks from live Lanyard YouTube Music Rich Presence
-  const [stored, topToday] = await Promise.all([
-    listRecentTracks(),
-    listTopTracksToday(),
-  ]);
-  const validStored = stored.filter((s) => isValidMusicTrack(s.title, s.artist));
+  // 3. Single-key Redis state shared identically across all browsers & incognito tabs
+  const { recent, topToday } = await getYtmState();
+  const validRecent = mapRecent(recent);
   const validTop = topToday.filter((s) => isValidMusicTrack(s.title, s.artist));
 
-  if (validStored.length > 0 || validTop.length > 0) {
+  if (validRecent.length > 0 || validTop.length > 0) {
     return NextResponse.json({
-      source: "lanyard-history",
+      source: "redis-shared",
       live: true,
       nowPlaying: null,
-      recent: validStored.map((s) => ({
-        title: s.title,
-        artist: s.artist,
-        cover: s.cover,
-        playedAt: formatAgo(Math.floor(s.playedAtMs / 1000)),
-        playedAtMs: s.playedAtMs,
-      })),
+      recent: validRecent,
       topToday: validTop.length > 0 ? validTop : FALLBACK_TOP,
     });
   }
@@ -232,17 +235,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ignored: true }, { status: 200 });
     }
 
-    const updated = await recordRecentTrack({ title, artist, cover });
-    const topToday = await listTopTracksToday();
+    const result = await recordYtmTrack({ title, artist, cover });
     return NextResponse.json({
-      recent: updated.map((s) => ({
-        title: s.title,
-        artist: s.artist,
-        cover: s.cover,
-        playedAt: formatAgo(Math.floor(s.playedAtMs / 1000)),
-        playedAtMs: s.playedAtMs,
-      })),
-      topToday,
+      recent: mapRecent(result.recent),
+      topToday: result.topToday,
+      changed: result.changed,
     });
   } catch {
     return NextResponse.json({ error: "invalid payload" }, { status: 400 });

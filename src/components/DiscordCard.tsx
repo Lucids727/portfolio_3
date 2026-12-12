@@ -6,6 +6,7 @@ import { Disc3, Gamepad2, MessageSquare, Music2 } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { isValidMusicTrack } from "@/lib/musicFilter";
 import type { RecentTrackItem } from "@/app/api/recent-tracks/route";
+import type { StoredTopTrack } from "@/lib/store";
 
 type DiscordStatus = "online" | "idle" | "dnd" | "offline";
 
@@ -41,14 +42,7 @@ interface RecentTracksPayload {
   live: boolean;
   nowPlaying: RecentTrackItem | null;
   recent: RecentTrackItem[];
-}
-
-const LOCAL_HISTORY_KEY = "lucids_ytm_history";
-
-function getHcmDateKey(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(new Date());
+  topToday?: StoredTopTrack[];
 }
 
 function resolveActivityImage(act?: LanyardActivity): string | null {
@@ -70,6 +64,13 @@ function formatAgoMs(tsMs?: number, fallbackLabel = "recently"): string {
   return `${Math.floor(diffH / 24)}d ago`;
 }
 
+function broadcastTopUpdate(topToday?: StoredTopTrack[], live = true) {
+  if (!topToday) return;
+  window.dispatchEvent(
+    new CustomEvent("lucids-ytm-updated", { detail: { topToday, live } })
+  );
+}
+
 export function DiscordCard({
   onStatusChange,
 }: {
@@ -77,35 +78,20 @@ export function DiscordCard({
 }) {
   const [data, setData] = useState<LanyardData | null>(null);
   const [tracks, setTracks] = useState<RecentTracksPayload | null>(null);
-  const [localHistory, setLocalHistory] = useState<RecentTrackItem[]>([]);
   const lastRecordedRef = useRef<string>("");
 
+  // Remove any legacy localStorage music keys so every browser & incognito tab shares only Redis state
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as RecentTrackItem[];
-        if (Array.isArray(parsed)) {
-          const cleaned = parsed.filter((t) =>
-            isValidMusicTrack(t.title, t.artist)
-          );
-          setLocalHistory(cleaned);
-          if (cleaned.length !== parsed.length) {
-            localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(cleaned));
-          }
-        }
-      }
-
-      // Prune stale daily top-song keys from previous days (UTC+7)
-      const activeTopKey = "lucids_ytm_top_" + getHcmDateKey();
+      localStorage.removeItem("lucids_ytm_history");
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
-        if (key && key.startsWith("lucids_ytm_top_") && key !== activeTopKey) {
+        if (key && key.startsWith("lucids_ytm_top_")) {
           localStorage.removeItem(key);
         }
       }
     } catch {
-      // ignore storage issues
+      // ignore
     }
   }, []);
 
@@ -137,7 +123,10 @@ export function DiscordCard({
       fetch("/api/recent-tracks", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((json: RecentTracksPayload | null) => {
-          if (!closed && json) setTracks(json);
+          if (!closed && json) {
+            setTracks(json);
+            broadcastTopUpdate(json.topToday, json.live);
+          }
         })
         .catch(() => {});
     };
@@ -202,12 +191,16 @@ export function DiscordCard({
     fetchRecent();
     connectWs();
 
-    // Safety poll every 20s & immediate sync on tab focus so presence never dozes off
-    const pollTimer = setInterval(() => {
+    // Check Lanyard every 25s (0 Redis cost) & sync shared DB every 60s
+    const lanyardPoll = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       fetchLanyardSnapshot();
+    }, 25_000);
+
+    const dbSyncPoll = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetchRecent();
-    }, 20_000);
+    }, 60_000);
 
     const onVisibility = () => {
       if (!document.hidden) {
@@ -224,14 +217,14 @@ export function DiscordCard({
       closed = true;
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       if (reconnectTimer) clearTimeout(reconnectTimer);
-      clearInterval(pollTimer);
+      clearInterval(lanyardPoll);
+      clearInterval(dbSyncPoll);
       document.removeEventListener("visibilitychange", onVisibility);
       ws?.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Detect live YouTube Music or Spotify track and automatically record it into history
   const ytMusicActivity = data?.activities?.find(
     (a) =>
       /youtube\s*music/i.test(a.name) &&
@@ -268,48 +261,6 @@ export function DiscordCard({
     if (lastRecordedRef.current === sig) return;
     lastRecordedRef.current = sig;
 
-    const entry: RecentTrackItem = {
-      title: liveTrack.title,
-      artist: liveTrack.artist,
-      cover: liveTrack.cover,
-      playedAt: "now",
-      playedAtMs: Date.now(),
-    };
-
-    setLocalHistory((prev) => {
-      const deduped = prev.filter(
-        (t) => `${t.title}::${t.artist}`.toLowerCase() !== sig
-      );
-      const next = [entry, ...deduped].slice(0, 10);
-      try {
-        localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-
-    // Track today's play counts locally for TopSongsCard (UTC+7 date key)
-    try {
-      const todayKey = "lucids_ytm_top_" + getHcmDateKey();
-      const rawTop = localStorage.getItem(todayKey);
-      const topMap = (rawTop ? JSON.parse(rawTop) : {}) as Record<
-        string,
-        { title: string; artist: string; cover?: string; plays: number }
-      >;
-      const prevEntry = topMap[sig];
-      topMap[sig] = {
-        title: liveTrack.title,
-        artist: liveTrack.artist,
-        cover: liveTrack.cover || prevEntry?.cover,
-        plays: (prevEntry?.plays ?? 0) + 1,
-      };
-      localStorage.setItem(todayKey, JSON.stringify(topMap));
-      window.dispatchEvent(new Event("lucids-ytm-updated"));
-    } catch {
-      // ignore
-    }
-
     fetch("/api/recent-tracks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -320,15 +271,16 @@ export function DiscordCard({
       }),
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((json: { recent?: RecentTrackItem[] } | null) => {
+      .then((json: { recent?: RecentTrackItem[]; topToday?: StoredTopTrack[] } | null) => {
         if (json?.recent) {
           setTracks((prev) => ({
-            source: "lanyard-history",
+            source: "redis-shared",
             live: true,
             nowPlaying: prev?.nowPlaying ?? null,
             recent: json.recent!,
+            topToday: json.topToday,
           }));
-          window.dispatchEvent(new Event("lucids-ytm-updated"));
+          broadcastTopUpdate(json.topToday, true);
         }
       })
       .catch(() => {});
@@ -353,18 +305,12 @@ export function DiscordCard({
     (a) => a.type !== 2 && a.type !== 4 && !/youtube\s*music/i.test(a.name)
   );
 
-  // Merge server recorded tracks + browser localStorage history
-  const mergedMap = new Map<string, RecentTrackItem>();
-  for (const item of [
-    ...localHistory,
-    ...(tracks?.recent ?? []),
-    ...siteConfig.recentTracksFallback,
-  ]) {
-    if (!isValidMusicTrack(item.title, item.artist)) continue;
-    const key = `${item.title}::${item.artist}`.toLowerCase();
-    if (!mergedMap.has(key)) mergedMap.set(key, item);
-  }
-  const allValid = Array.from(mergedMap.values());
+  // Use ONLY shared server/DB state (with curated fallback only if DB is empty)
+  const serverValid = (tracks?.recent ?? []).filter((item) =>
+    isValidMusicTrack(item.title, item.artist)
+  );
+  const pool: RecentTrackItem[] =
+    serverValid.length > 0 ? serverValid : siteConfig.recentTracksFallback;
 
   const featuredTrack = liveTrack
     ? {
@@ -373,8 +319,8 @@ export function DiscordCard({
         isLive: true,
       }
     : {
-        ...(allValid[0] ?? siteConfig.recentTracksFallback[0]),
-        cover: allValid[0]?.cover || siteConfig.music.cover,
+        ...(pool[0] ?? siteConfig.recentTracksFallback[0]),
+        cover: pool[0]?.cover || siteConfig.music.cover,
         isLive: false,
         via: tracks?.live
           ? "last listened to · youtube music"
@@ -382,13 +328,12 @@ export function DiscordCard({
       };
 
   const featuredSig = `${featuredTrack.title}::${featuredTrack.artist}`.toLowerCase();
-  const recentList = allValid.filter(
+  const recentList = pool.filter(
     (item) => `${item.title}::${item.artist}`.toLowerCase() !== featuredSig
   );
 
   return (
     <div className="shoji-card min-h-[300px] rounded-3xl p-5 sm:p-6">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E06C8E]/15 pb-3.5">
         <span className="font-mono-label inline-flex items-center gap-2 text-[11px] tracking-[0.14em] text-[#5C4F54] uppercase">
           <Music2 className="h-3.5 w-3.5 text-[#B83E64]" />
@@ -400,7 +345,6 @@ export function DiscordCard({
         </span>
       </div>
 
-      {/* 2-Column Split */}
       <div className="mt-5 grid grid-cols-1 items-start gap-6 md:grid-cols-12">
         <div className="md:col-span-4">
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-[#E06C8E]/30 bg-[#FDEFF3] shadow-sm">
@@ -444,7 +388,6 @@ export function DiscordCard({
             {featuredTrack.artist}
           </p>
 
-          {/* Embedded Discord Profile Card */}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E06C8E]/20 bg-[#FDEFF3]/55 p-3">
             <div className="flex min-w-0 items-center gap-3">
               <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[#E06C8E]/30 bg-white">
@@ -481,46 +424,51 @@ export function DiscordCard({
             )}
           </div>
 
-          {/* Recently Listened List */}
           <div className="mt-4">
             <p className="font-mono-label mb-2 text-[10px] tracking-[0.14em] text-[#5C4F54] uppercase">
               recently
             </p>
             <ul className="divide-y divide-[#E06C8E]/15 rounded-2xl border border-[#E06C8E]/15 bg-white/75 px-3.5">
-              {recentList.slice(0, 3).map((item, idx) => (
-                <li
-                  key={`${item.title}-${idx}`}
-                  className="flex items-center justify-between gap-3 py-2"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={item.cover || siteConfig.music.cover}
-                      alt=""
-                      onError={(e) => {
-                        if (
-                          e.currentTarget.src !==
-                          window.location.origin + siteConfig.music.cover
-                        ) {
-                          e.currentTarget.src = siteConfig.music.cover;
-                        }
-                      }}
-                      className="h-7 w-7 shrink-0 rounded-lg border border-[#E06C8E]/20 object-cover"
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-medium text-[#1A1517]">
-                        {item.title}
-                      </p>
-                      <p className="truncate text-[11px] text-[#5C4F54]">
-                        {item.artist}
-                      </p>
+              {recentList.length > 0 ? (
+                recentList.slice(0, 3).map((item, idx) => (
+                  <li
+                    key={`${item.title}-${idx}`}
+                    className="flex items-center justify-between gap-3 py-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.cover || siteConfig.music.cover}
+                        alt=""
+                        onError={(e) => {
+                          if (
+                            e.currentTarget.src !==
+                            window.location.origin + siteConfig.music.cover
+                          ) {
+                            e.currentTarget.src = siteConfig.music.cover;
+                          }
+                        }}
+                        className="h-7 w-7 shrink-0 rounded-lg border border-[#E06C8E]/20 object-cover"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium text-[#1A1517]">
+                          {item.title}
+                        </p>
+                        <p className="truncate text-[11px] text-[#5C4F54]">
+                          {item.artist}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <span className="font-mono-label shrink-0 text-[10px] text-[#5C4F54]">
-                    {formatAgoMs(item.playedAtMs, item.playedAt)}
-                  </span>
+                    <span className="font-mono-label shrink-0 text-[10px] text-[#5C4F54]">
+                      {formatAgoMs(item.playedAtMs, item.playedAt)}
+                    </span>
+                  </li>
+                ))
+              ) : (
+                <li className="font-mono-label py-3 text-center text-[11px] text-[#5C4F54]">
+                  play another song to build today&apos;s queue...
                 </li>
-              ))}
+              )}
             </ul>
           </div>
         </div>
