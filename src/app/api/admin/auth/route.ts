@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   const allowed = await checkRateLimit(`admin:${ip}`, 10, 15 * 60_000);
   if (!allowed) {
     return NextResponse.json(
-      { error: "too many attempts — please wait 15 minutes." },
+      { error: "too many attempts, please wait 15 minutes." },
       { status: 429 }
     );
   }

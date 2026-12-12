@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Eraser, PenTool, Type } from "lucide-react";
+import { ArrowUp, Eraser, PenTool, RotateCcw, Type } from "lucide-react";
 import type { GuestbookEntry } from "@/lib/store";
 
 function formatRelative(ts: number): string {
@@ -19,12 +19,16 @@ export function GuestbookSection() {
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [inkColor, setInkColor] = useState<"#1A1517" | "#E06C8E">("#E06C8E");
+  const [tool, setTool] = useState<"pen" | "eraser">("pen");
   const [hasDrawn, setHasDrawn] = useState(false);
+  const [cursorVisible, setCursorVisible] = useState(false);
+  const [eraserPx, setEraserPx] = useState(16);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cursorRef = useRef<HTMLDivElement | null>(null);
   const drawingRef = useRef(false);
 
   useEffect(() => {
@@ -41,8 +45,29 @@ export function GuestbookSection() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     setHasDrawn(false);
+  };
+
+  const updateSketchCursor = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === "touch") return;
+    const canvas = canvasRef.current;
+    const cursorEl = cursorRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const relX = e.clientX - rect.left;
+    const relY = e.clientY - rect.top;
+    if (cursorEl) {
+      cursorEl.style.transform = `translate3d(${relX}px, ${relY}px, 0) translate(-50%, -50%)`;
+    }
+    const scaledEraser = Math.max(14, Math.round((14 / canvas.width) * rect.width));
+    if (scaledEraser !== eraserPx) {
+      setEraserPx(scaledEraser);
+    }
+    if (!cursorVisible) {
+      setCursorVisible(true);
+    }
   };
 
   const getCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -59,6 +84,7 @@ export function GuestbookSection() {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
+    updateSketchCursor(e);
     canvas.setPointerCapture(e.pointerId);
     drawingRef.current = true;
     const { x, y } = getCoords(e);
@@ -66,22 +92,53 @@ export function GuestbookSection() {
     ctx.moveTo(x, y);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = inkColor;
+    if (tool === "eraser") {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = "#000000";
+    } else {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = inkColor;
+    }
+    ctx.lineTo(x + 0.01, y + 0.01);
+    ctx.stroke();
+    if (tool === "pen") {
+      setHasDrawn(true);
+    }
   };
 
   const moveDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    updateSketchCursor(e);
     if (!drawingRef.current) return;
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
     const { x, y } = getCoords(e);
     ctx.lineTo(x, y);
     ctx.stroke();
-    setHasDrawn(true);
+    if (tool === "pen") {
+      setHasDrawn(true);
+    }
   };
 
   const endDraw = () => {
+    if (!drawingRef.current) return;
     drawingRef.current = false;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    ctx.globalCompositeOperation = "source-over";
+    if (tool === "eraser") {
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let anyInk = false;
+      for (let i = 3; i < data.length; i += 4) {
+        if (data[i] > 0) {
+          anyInk = true;
+          break;
+        }
+      }
+      setHasDrawn(anyInk);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -125,7 +182,7 @@ export function GuestbookSection() {
         setTimeout(() => setSuccessMsg(null), 2500);
       }
     } catch {
-      setErrorMsg("network error — please try again.");
+      setErrorMsg("network error, please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -220,40 +277,91 @@ export function GuestbookSection() {
                   <button
                     type="button"
                     aria-label="sakura ink"
-                    onClick={() => setInkColor("#E06C8E")}
+                    aria-pressed={tool === "pen" && inkColor === "#E06C8E"}
+                    onClick={() => {
+                      setInkColor("#E06C8E");
+                      setTool("pen");
+                    }}
                     className={`h-4 w-4 cursor-pointer rounded-full bg-[#E06C8E] ring-offset-2 ${
-                      inkColor === "#E06C8E" ? "ring-2 ring-[#B83E64]" : ""
+                      tool === "pen" && inkColor === "#E06C8E" ? "ring-2 ring-[#B83E64]" : ""
                     }`}
                   />
                   <button
                     type="button"
                     aria-label="sumi black ink"
-                    onClick={() => setInkColor("#1A1517")}
+                    aria-pressed={tool === "pen" && inkColor === "#1A1517"}
+                    onClick={() => {
+                      setInkColor("#1A1517");
+                      setTool("pen");
+                    }}
                     className={`h-4 w-4 cursor-pointer rounded-full bg-[#1A1517] ring-offset-2 ${
-                      inkColor === "#1A1517" ? "ring-2 ring-[#1A1517]" : ""
+                      tool === "pen" && inkColor === "#1A1517" ? "ring-2 ring-[#1A1517]" : ""
                     }`}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setTool((prev) => (prev === "eraser" ? "pen" : "eraser"))}
+                    aria-label="eraser tool"
+                    aria-pressed={tool === "eraser"}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 transition ${
+                      tool === "eraser"
+                        ? "bg-[#1A1517] text-white"
+                        : "text-[#5C4F54] hover:text-[#B83E64]"
+                    }`}
+                  >
+                    <Eraser className="h-3 w-3" />
+                    <span>eraser</span>
+                  </button>
                   <button
                     type="button"
                     onClick={clearCanvas}
                     aria-label="clear drawing"
                     className="inline-flex cursor-pointer items-center gap-1 text-[#5C4F54] hover:text-[#B83E64]"
                   >
-                    <Eraser className="h-3.5 w-3.5" />
+                    <RotateCcw className="h-3 w-3" />
                     <span>clear</span>
                   </button>
                 </div>
               </div>
-              <canvas
-                ref={canvasRef}
-                width={280}
-                height={140}
-                onPointerDown={startDraw}
-                onPointerMove={moveDraw}
-                onPointerUp={endDraw}
-                onPointerCancel={endDraw}
-                className="h-[140px] w-full cursor-crosshair touch-none rounded-2xl border border-[#E06C8E]/30 bg-white"
-              />
+              <div className="relative overflow-hidden rounded-2xl border border-[#E06C8E]/30 bg-white">
+                <canvas
+                  ref={canvasRef}
+                  width={280}
+                  height={140}
+                  onPointerEnter={updateSketchCursor}
+                  onPointerDown={startDraw}
+                  onPointerMove={moveDraw}
+                  onPointerUp={endDraw}
+                  onPointerCancel={endDraw}
+                  onPointerLeave={() => {
+                    endDraw();
+                    setCursorVisible(false);
+                  }}
+                  className="sketch-canvas block h-[140px] w-full touch-none bg-white"
+                />
+                <div
+                  ref={cursorRef}
+                  aria-hidden="true"
+                  style={{
+                    width: tool === "eraser" ? `${eraserPx}px` : "10px",
+                    height: tool === "eraser" ? `${eraserPx}px` : "10px",
+                    backgroundColor:
+                      tool === "eraser" ? "rgba(253, 239, 243, 0.55)" : inkColor,
+                    border: tool === "eraser" ? "1.5px solid #1A1517" : "1.5px solid #FFFFFF",
+                    boxShadow:
+                      tool === "eraser"
+                        ? "0 0 0 1.5px #FFFFFF, inset 0 0 0 1px rgba(255,255,255,0.75)"
+                        : "0 0 0 1.5px #1A1517",
+                  }}
+                  className={`pointer-events-none absolute top-0 left-0 z-10 flex items-center justify-center rounded-full transition-opacity duration-75 ${
+                    cursorVisible ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  {tool === "eraser" && (
+                    <span className="h-0.5 w-0.5 rounded-full bg-[#1A1517]" />
+                  )}
+                </div>
+              </div>
               <input
                 type="text"
                 maxLength={140}

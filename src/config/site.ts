@@ -69,16 +69,16 @@ export const siteConfig = {
   birthday: "2007-06-12",
   classYear: "'29",
   jpStamp: "桜",
-  title: "lucids. — computer engineering & sakura",
+  title: "lucids. · computer engineering & sakura",
   description:
-    "Computer Engineering student (Class of 2029) at VNUHCM - University of Information Technology. Into C/C++, FPGA & IC design, cars, video editing, and teaching English.",
+    "Computer Engineering student (Class of 2029) at VNUHCM - University of Information Technology. Into C/C++, FPGA & IC design, cars, audio gear, car edits, and teaching English.",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://lucids-portfolio.vercel.app",
 
   // Hero & About
   oneLiner:
     "computer engineering student at uit, into c/c++, fpga & hardware design.",
   about:
-    "class of 2029, majoring in computer engineering at vnuhcm - university of information technology around ho chi minh city, looking ahead to a hardware or embedded internship in 2027. outside of coursework i teach communicative english (ielts 7.5), edit car reels in davinci resolve 20, and tinker with whatever tech lands on my desk.",
+    "class of 2029, majoring in computer engineering at vnuhcm - university of information technology around ho chi minh city, looking ahead to a hardware or embedded internship in 2027. outside of coursework i teach communicative english (ielts 7.5), make car edits in davinci resolve 20, geek out over cars and audio gear as an audio head, and tinker with whatever tech lands on my desk.",
   avatar: "/media/avatar.png",
   location: {
     city: "ho chi minh city",
@@ -181,7 +181,7 @@ export const siteConfig = {
       title: "lucids727",
       tagline: "short-form car & motion edits in davinci resolve 20",
       description:
-        "a tiktok channel dedicated to tight car edits, velocity-synced cuts, fusion transitions, and color grades built inside davinci resolve 20.",
+        "a tiktok channel dedicated to tight car edits, speedramped cuts, fusion transitions, layered sfx, and color grades built inside davinci resolve 20.",
       tint: "rgba(224, 108, 142, 0.08)",
       accent: "#E06C8E",
       stats: [
@@ -189,26 +189,26 @@ export const siteConfig = {
         { label: "followers", value: 230, liveMetric: "tiktokFollowers" },
         { label: "likes", value: 1987, liveMetric: "tiktokLikes" },
       ],
-      tags: ["davinci resolve 20", "car edits", "fusion", "color grading", "velocity"],
+      tags: ["davinci resolve 20", "car edits", "fusion", "color grading", "speedramp", "sfx"],
       liveUrl: "https://www.tiktok.com/@lucids727",
       liveLabel: "@lucids727",
       mockupType: "tiktok",
       story: {
         overview:
-          "editing short-form car videos on tiktok is my creative reset outside of engineering labs — obsessing over beat timing, speed curves, and grade contrast in davinci resolve 20.",
+          "editing short-form car videos on tiktok is my creative reset outside of engineering labs. i love obsessing over beat timing, speedramps, layered sfx, and grade contrast in davinci resolve 20.",
         sections: [
           {
             label: "01 / inspiration",
             heading: "tracks, shots & editors",
             paragraphs: [
-              "every edit starts with inspiration — listening to different tracks until one clicks, trying out different camera angles and shots, and studying known editors in the car-edit space to see how they time transitions and rhythm.",
+              "every edit starts with inspiration. i listen to different tracks until one clicks, try out different camera angles and shots, and study known editors in the car-edit space to see how they time transitions and rhythm.",
             ],
           },
           {
             label: "02 / prep & edit",
             heading: "cutting, tracking & finishing",
             paragraphs: [
-              "once the concept is locked, i prep the whole timeline inside davinci resolve 20 — cutting the video to the beat, tracking the car, moving every clip into place, dialing in speed-ramping, building fusion effects, layering sfx, and finishing with color grading.",
+              "once the concept is locked, i prep the whole timeline inside davinci resolve 20 by cutting the video to the beat, tracking the car, moving every clip into place, dialing in speedramping, building fusion effects, layering sfx, and finishing with color grading.",
             ],
             bullets: [
               "car tracking & tight beat-synced clip placement",
@@ -254,7 +254,7 @@ export const siteConfig = {
             label: "01 / foundation",
             heading: "thinking close to the metal",
             paragraphs: [
-              "writing c and c++ every week teaches memory layout, pointers, bit manipulation, and deterministic performance — habits that carry straight into embedded firmware and hardware verification.",
+              "writing c and c++ every week teaches memory layout, pointers, bit manipulation, and deterministic performance. those habits carry straight into embedded firmware and hardware verification.",
             ],
           },
           {
@@ -286,7 +286,7 @@ export const siteConfig = {
       title: "english & ielts",
       tagline: "currently teaching communicative english",
       description:
-        "currently teaching communicative english alongside studying engineering at uit — backed by an ielts 7.5 score and open for teaching or tutoring inquiries via email.",
+        "currently teaching communicative english alongside studying engineering at uit, backed by an ielts 7.5 score and open for teaching or tutoring inquiries via email.",
       tint: "rgba(26, 21, 23, 0.04)",
       accent: "#9E3B59",
       stats: [
@@ -299,13 +299,13 @@ export const siteConfig = {
       mockupType: "teaching",
       story: {
         overview:
-          "i'm currently teaching communicative english while studying computer engineering at uit — helping students speak naturally, build confidence, and communicate clearly.",
+          "i'm currently teaching communicative english while studying computer engineering at uit, helping students speak naturally, build confidence, and communicate clearly.",
         sections: [
           {
             label: "01 / background",
             heading: "ielts 7.5 & practical communication",
             paragraphs: [
-              "achieving an ielts 7.5 band gave me a solid grounding in spoken fluency, pronunciation, and clear structure — skills i also rely on daily when reading datasheets and engineering docs.",
+              "achieving an ielts 7.5 band gave me a solid grounding in spoken fluency, pronunciation, and clear structure. those are the same skills i rely on daily when reading datasheets and engineering docs.",
             ],
           },
           {

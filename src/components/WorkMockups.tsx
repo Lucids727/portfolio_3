@@ -133,7 +133,7 @@ struct RingBuffer {
   const focusAreas = [
     { name: "conversation", note: "natural everyday speaking, flow & confidence" },
     { name: "pronunciation", note: "clear articulation, stress & phrasing tweaks" },
-    { name: "work inquiries", note: "1-on-1 or class tutoring — reach out by email" },
+    { name: "work inquiries", note: "1-on-1 or class tutoring, reach out by email" },
   ];
   const selected = focusAreas[activeTab] ?? focusAreas[0];
 

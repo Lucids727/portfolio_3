@@ -22,7 +22,7 @@ export function WorkSection() {
           </h2>
         </div>
         <span className="font-mono-label hidden text-xs text-[#5C4F54] sm:inline">
-          01 — 0{siteConfig.work.length}
+          01 / 0{siteConfig.work.length}
         </span>
       </div>
 

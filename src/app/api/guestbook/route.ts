@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
   const allowed = await checkRateLimit(ip, 3, 10 * 60_000);
   if (!allowed) {
     return NextResponse.json(
-      { error: "too many notes — please wait a few minutes before posting again." },
+      { error: "too many notes, please wait a few minutes before posting again." },
       { status: 429 }
     );
   }

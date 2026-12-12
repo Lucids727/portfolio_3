@@ -15,7 +15,7 @@ export default function NotFound() {
           lost among petals<span className="text-[#E06C8E]">.</span>
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#5C4F54]">
-          this route does not exist — head back to the main page to explore projects and live telemetry.
+          this route does not exist. head back to the main page to explore projects and live telemetry.
         </p>
         <Link
           href="/"

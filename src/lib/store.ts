@@ -61,7 +61,7 @@ const DEFAULT_GUESTBOOK: GuestbookEntry[] = [
   {
     id: "seed-sakura-1",
     name: "lucids",
-    message: "welcome to my little corner of the internet — leave a note or draw a sakura petal.",
+    message: "welcome to my little corner of the internet. leave a note or draw a sakura petal.",
     createdAt: Date.now() - 1000 * 60 * 60 * 6,
   },
   {

@@ -81,7 +81,7 @@ export function GithubCard() {
           <div className="flex h-20 items-center justify-center rounded-2xl border border-dashed border-[#E06C8E]/30 bg-[#FDEFF3]/50 px-4 text-center">
             <p className="font-mono-label text-xs text-[#5C4F54]">
               {gh?.degraded
-                ? "github calendar offline — visit github.com/Lucids727 directly."
+                ? "github calendar offline, visit github.com/Lucids727 directly."
                 : "loading contribution calendar..."}
             </p>
           </div>
